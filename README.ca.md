@@ -449,9 +449,11 @@ Perquè el workflow generi un APK **instal·lable** cal la clau de signatura, a
 | `KEY_ALIAS` | `share2speech` |
 | `KEY_PASSWORD` | contrasenya de la clau |
 
-Sense aquests secrets el workflow s'executa igualment però publica un APK **sense signar**, que
-Android no instal·la. El keystore no s'ha de comitar mai (`*.jks` i `signing.properties` són al
-`.gitignore`) i perdre'l vol dir no poder actualitzar cap instal·lació existent.
+Sense aquests secrets, una execució desencadenada per un **tag** s'atura amb un error en lloc de
+publicar: un APK sense signar no s'instal·la i substituiria l'actiu (i el SHA-256) d'una release
+ja publicada. Executant el workflow a mà (`workflow_dispatch`) sí que s'obté un APK sense signar per
+provar. El keystore no s'ha de comitar mai (`*.jks` i `signing.properties` són al `.gitignore`)
+i perdre'l vol dir no poder actualitzar cap instal·lació existent.
 
 ---
 

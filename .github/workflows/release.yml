@@ -8,8 +8,9 @@ name: Release APK
 #   KEY_ALIAS         key alias
 #   KEY_PASSWORD      key password
 #
-# Without those secrets the workflow still runs and uploads the *unsigned* APK, which is useful
-# for testing a fork but cannot be installed on a phone.
+# Without those secrets the workflow still builds, but a *tag* run stops with an error instead
+# of publishing: an unsigned APK cannot be installed and would overwrite the signed asset of an
+# existing release. Run it manually (workflow_dispatch) to get an unsigned APK for testing.
 
 on:
   push:
@@ -90,6 +91,17 @@ jobs:
             echo "file=dist/Share2Speech-${GITHUB_REF_NAME}-unsigned.apk" >> "$GITHUB_OUTPUT"
             echo "signed=false" >> "$GITHUB_OUTPUT"
           fi
+
+      # A tag push must never replace a published release with an APK Android refuses to
+      # install, nor make SHA256SUMS.txt stop matching the attached asset. Unsigned builds are
+      # still fine for testing a fork: run this workflow manually (workflow_dispatch).
+      - name: Refuse to publish an unsigned APK for a tag
+        if: startsWith(github.ref, 'refs/tags/v') && steps.apk.outputs.signed != 'true'
+        run: |
+          echo "::error::No signing secrets configured: refusing to publish an unsigned APK for ${GITHUB_REF_NAME}."
+          echo "Add KEYSTORE_BASE64 / KEYSTORE_PASSWORD / KEY_ALIAS / KEY_PASSWORD (README section 6)," >&2
+          echo "or attach the locally signed APK to the release with 'gh release upload'." >&2
+          exit 1
 
       - name: Checksum
         shell: bash

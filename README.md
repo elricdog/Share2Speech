@@ -294,8 +294,10 @@ For the workflow to produce an **installable** APK it needs the signing key. In
 | `KEY_ALIAS` | `share2speech` |
 | `KEY_PASSWORD` | key password |
 
-Without them the workflow still runs but publishes an *unsigned* APK, which Android refuses to
-install. Keep the keystore itself out of git — `*.jks` and `signing.properties` are ignored, and
+Without them a **tag** run stops with an error instead of publishing: an unsigned APK cannot be
+installed, and uploading it would replace the asset (and the checksum) of an already published
+release. Running the workflow manually (`workflow_dispatch`) still produces an unsigned APK you
+can test. Keep the keystore itself out of git — `*.jks` and `signing.properties` are ignored, and
 losing the key means nobody can update an existing installation.
 
 ## 7. Installing on a device (ADB)
