@@ -51,15 +51,20 @@ es conserva. Com que l'aplicació està signada amb la mateixa clau, no cal desi
 
 ## 3. Primera vegada
 
-1. Obriu **Share2Speech**.
+1. Obriu **Share2Speech**. La interfície surt en **català, castellà o anglès**, segons l'idioma
+   del telèfon — no cal configurar res.
 2. La targeta d'estat passa de *iniciant…* (groc) a **Motor de veu: llest (ca-ES)** (verd) quan
    hi ha una veu disponible.
 3. Proveu-ho:
    - Obriu un navegador o una aplicació de notes, seleccioneu text, toqueu **Comparteix** i
-     trieu **Share2Speech**. El text comença a llegir-se **tot sol**, sense prémer res.
-   - O escriviu text al camp de la pantalla principal i toqueu **LLEGEIX**.
+     trieu **Share2Speech**. El text comença a llegir-se **tot sol**, sense prémer res — i a més
+     es queda escrit al camp **Text a llegir**, per si el voleu tornar a sentir.
+   - O escriviu text al camp **Text a llegir** i toqueu **LLEGEIX**.
    - **ATURA** atura la lectura; també ho fa sortir de l'aplicació (prémer *Inici*).
    - Els controls **Velocitat** i **To** ajusten la velocitat de lectura i el to de veu.
+4. Voleu una altra veu? Feu servir **Idioma de lectura**: *Automàtic* manté l'ordre de sempre, o
+   trieu català, castellà o anglès. La tria es desa i es fa servir d'aquí endavant; només canvia
+   la veu, no l'idioma de la interfície.
 
 ## 4. Comprovar el motor
 
@@ -73,10 +78,13 @@ Si la targeta d'estat és vermella, no hi ha cap motor de text a veu disponible:
 
 ### Veu en català
 
-L'aplicació prioritza `ca-ES`, després `es-ES`, després `en-US` i per últim l'idioma del
-dispositiu. Per obtenir una veu en català amb el motor de Google: *Sortida de text a veu →
-Google Text-to-speech → Instal·la dades de veu → Català*. Sense això, el text se sent igualment
-— en castellà o en anglès.
+Amb **Idioma de lectura → Automàtic**, l'aplicació prioritza `ca-ES`, després `es-ES`, després
+`en-US` i per últim l'idioma del dispositiu. Per obtenir una veu en català amb el motor de
+Google: *Sortida de text a veu → Google Text-to-speech → Instal·la dades de veu → Català*. Sense
+això, el text se sent igualment — en castellà o en anglès.
+
+Si trieu un idioma concret a **Idioma de lectura**, aquell idioma passa al primer lloc. Si el
+motor no en té veu, l'aplicació us ho diu i fa servir el següent idioma disponible.
 
 ## 5. Desinstal·lar
 
@@ -96,7 +104,9 @@ No queda res: l'aplicació no desa comptes, ni historial, ni fitxers.
 | «Ja hi ha una aplicació instal·lada» en actualitzar | Hi ha una versió anterior signada amb una clau diferent (p. ex. la variant de depuració `com.share2speech.debug`). Desinstal·leu-la i torneu a instal·lar |
 | Share2Speech no apareix al menú Compartir | L'altra aplicació no comparteix `text/plain`. A Chrome feu *Comparteix → Comparteix com a text*; algunes aplicacions comparteixen una targeta en lloc de text |
 | No llegeix res però l'estat és verd | Comproveu el volum multimèdia i que el motor no estigui desactivat a *Sortida de text a veu* |
-| Llegeix en castellà, no en català | Instal·leu les dades de veu en català (vegeu més amunt) |
+| Llegeix en castellà, no en català | Instal·leu les dades de veu en català (vegeu més amunt) i poseu *Idioma de lectura* a Català |
+| Canvio l'*Idioma de lectura* i no passa res | El motor no té veu d'aquell idioma: l'aplicació us diu quin n'ha aplicat. Descarregueu la veu a *Sortida de text a veu → Instal·la dades de veu* |
+| La interfície està en un idioma que no vull | La interfície segueix l'idioma del telèfon (català, castellà o anglès). Canvieu-lo a *Configuració → Idiomes*; l'idioma de la veu és una opció apart, dins l'aplicació |
 | Només se'n sent una part d'un text molt llarg | Els textos es retallen a 20.000 caràcters i es divideixen en locucions; ho podeu comentar en una [issue](https://github.com/elricdog/Share2Speech/issues) indicant model de telèfon i motor TTS |
 | S'atura quan surto de l'aplicació | És voluntari: l'àudio s'atura quan l'aplicació passa a segon pla, i així no cal cap servei en primer pla ni notificació |
 | `adb devices` no llista res | Feu servir un cable de dades, trieu *Transferència de fitxers* com a mode USB, activeu *Depuració USB* i accepteu el diàleg «Permetre la depuració USB?» |

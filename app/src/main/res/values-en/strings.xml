@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- English translation. The default (values/strings.xml) is Catalan. -->
+<resources>
+    <string name="app_name">Share2Speech</string>
+
+    <!-- Speech engine status -->
+    <string name="status_engine_initializing">Speech engine: starting…</string>
+    <string name="status_engine_ready">Speech engine: ready (%1$s)</string>
+    <string name="status_engine_no_data">Speech engine: language data missing</string>
+    <string name="status_engine_not_installed">Speech engine: none installed</string>
+    <string name="status_engine_init_failed">Speech engine: initialisation error (%1$d)</string>
+    <string name="status_engine_shutdown">Speech engine: shut down</string>
+
+    <!-- Sections -->
+    <string name="shared_text_title">Text received via “Share”</string>
+    <string name="shared_text_empty">No text received yet. Open an app (browser, messaging, notes), tap “Share” and pick Share2Speech.</string>
+    <string name="input_text_title">Text to read</string>
+
+    <!-- Reading language -->
+    <string name="language_title">Reading language</string>
+    <string name="language_auto">Automatic (system language)</string>
+    <string name="language_ca">Catalan</string>
+    <string name="language_es">Spanish</string>
+    <string name="language_en">English</string>
+
+    <!-- Controls -->
+    <string name="hint_manual_text">Type or paste the text to read…</string>
+    <string name="action_speak">Read</string>
+    <string name="action_stop">Stop</string>
+    <string name="label_rate">Speed: %1$.2f×</string>
+    <string name="label_pitch">Pitch: %1$.2f</string>
+
+    <!-- Messages -->
+    <string name="msg_text_empty">There is no text to read.</string>
+    <string name="msg_speak_failed">Could not start reading. Check the engine status.</string>
+    <string name="msg_invalid_share">The received intent contains no valid text.</string>
+    <string name="msg_engine_missing">Install a text-to-speech engine (Settings > Languages > Text-to-speech output).</string>
+    <string name="msg_language_unavailable">The engine does not offer this language: %1$s was applied instead.</string>
+
+    <!-- Accessibility -->
+    <string name="cd_status_dot">Coloured engine status indicator</string>
+    <string name="cd_language_spinner">Reading language selector</string>
+</resources>

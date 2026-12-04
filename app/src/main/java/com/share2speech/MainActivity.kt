@@ -1,21 +1,27 @@
 package com.share2speech
 
+import android.content.Context
 import android.content.Intent
+import android.content.SharedPreferences
 import android.content.res.ColorStateList
 import android.content.res.Resources
 import android.os.Bundle
 import android.os.SystemClock
 import android.util.Log
 import android.view.View
+import android.widget.AdapterView
+import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.EditText
 import android.widget.SeekBar
+import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import com.share2speech.tts.TextToSpeechManager
 import com.share2speech.util.SharedTextExtractor
+import com.share2speech.util.SpeechLanguage
 import java.util.Locale
 
 /**
@@ -34,13 +40,20 @@ import java.util.Locale
  *  - La deduplicació d'intents (text + finestra temporal) cobreix el cas de reenviament
  *    de la mateixa intenció quan el sistema recrea l'activitat.
  *  - La locució s'atura a [onStop]: no reproduïm àudio en segon pla ni cal un servei.
+ *
+ *  - L'idioma de lectura triat per l'usuari es desa a [SharedPreferences] i es torna a
+ *    aplicar a cada arrencada; la opció «Automàtic» recupera la cadena de prioritats.
  */
 class MainActivity : AppCompatActivity() {
 
     private lateinit var ttsManager: TextToSpeechManager
+    private val prefs: SharedPreferences by lazy {
+        getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    }
 
     private lateinit var statusDot: View
     private lateinit var statusText: TextView
+    private lateinit var languageSpinner: Spinner
     private lateinit var sharedText: TextView
     private lateinit var manualInput: EditText
     private lateinit var speakButton: Button
@@ -72,10 +85,12 @@ class MainActivity : AppCompatActivity() {
         ttsManager = TextToSpeechManager(
             context = this,
             localeResolver = ::deviceLocale,
-            onStateChange = ::renderEngineState
+            onStateChange = ::renderEngineState,
+            initialPreferredTag = preferredLanguageTag()
         )
 
         configureVoiceControls()
+        configureLanguageSelector()
 
         speakButton.setOnClickListener { onSpeakClicked() }
         stopButton.setOnClickListener {
@@ -94,6 +109,7 @@ class MainActivity : AppCompatActivity() {
     private fun bindViews() {
         statusDot = findViewById(R.id.statusDot)
         statusText = findViewById(R.id.statusText)
+        languageSpinner = findViewById(R.id.languageSpinner)
         sharedText = findViewById(R.id.sharedText)
         manualInput = findViewById(R.id.manualInput)
         speakButton = findViewById(R.id.speakButton)
@@ -133,6 +149,9 @@ class MainActivity : AppCompatActivity() {
 
         lastSharedText = text
         sharedText.text = displayPreview(text)
+        // El text compartit es copia també al camp «Text a llegir» per poder-lo rellegir amb
+        // el botó «Llegeix» sense tornar a passar per l'aplicació d'origen.
+        manualInput.setText(editableCopy(text))
         if (!autoSpeak) return
 
         val now = SystemClock.elapsedRealtime()
@@ -154,6 +173,13 @@ class MainActivity : AppCompatActivity() {
     private fun displayPreview(text: String): String =
         if (text.length <= PREVIEW_LIMIT) text
         else text.substring(0, PREVIEW_LIMIT) + "…"
+
+    /**
+     * Versió del text compartit per al camp editable: retallada al mateix límit que la
+     * previsualització, però **sense** l'el·lipsi, perquè una relectura no la locucioni.
+     */
+    private fun editableCopy(text: String): String =
+        if (text.length <= PREVIEW_LIMIT) text else text.substring(0, PREVIEW_LIMIT)
 
     // ------------------------------------------------------------------
     // Controls de veu
@@ -188,6 +214,53 @@ class MainActivity : AppCompatActivity() {
             override fun onStartTrackingTouch(seekBar: SeekBar) = Unit
             override fun onStopTrackingTouch(seekBar: SeekBar) = Unit
         })
+    }
+
+    // ------------------------------------------------------------------
+    // Idioma de lectura
+    // ------------------------------------------------------------------
+
+    /**
+     * Omple el selector i connecta el canvi d'idioma amb el motor. La selecció inicial ve de
+     * [SharedPreferences]; com que el callback `[onItemSelected]` es dispara també amb la
+     * selecció programàtica, es compara l'etiqueta abans d'aplicar res.
+     */
+    private fun configureLanguageSelector() {
+        val labels = SpeechLanguage.OPTION_TAGS.map { getString(labelForLanguage(it)) }
+        languageSpinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, labels).apply {
+            setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+        }
+        languageSpinner.setSelection(SpeechLanguage.OPTION_TAGS.indexOf(preferredLanguageTag()).coerceAtLeast(0))
+
+        languageSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                val tag = SpeechLanguage.OPTION_TAGS.getOrElse(position) { SpeechLanguage.AUTO_TAG }
+                if (tag == ttsManager.preferredTag) return
+                applyLanguageChoice(tag)
+            }
+
+            override fun onNothingSelected(parent: AdapterView<*>?) = Unit
+        }
+    }
+
+    private fun applyLanguageChoice(tag: String) {
+        prefs.edit().putString(PREF_KEY_LANGUAGE_TAG, tag).apply()
+        val applied = ttsManager.applyPreferredLanguage(tag)
+        if (applied != null && !SpeechLanguage.matches(tag, applied)) {
+            // El motor no té veu d'aquest idioma: fem servir el següent candidat i ho diem.
+            Log.w(TAG, "Idioma $tag no disponible; el motor ha aplicat $applied")
+            toast(getString(R.string.msg_language_unavailable, applied.toLanguageTag()))
+        }
+    }
+
+    private fun preferredLanguageTag(): String =
+        prefs.getString(PREF_KEY_LANGUAGE_TAG, SpeechLanguage.AUTO_TAG) ?: SpeechLanguage.AUTO_TAG
+
+    private fun labelForLanguage(tag: String): Int = when (tag) {
+        "ca-ES" -> R.string.language_ca
+        "es-ES" -> R.string.language_es
+        "en-US" -> R.string.language_en
+        else -> R.string.language_auto
     }
 
     private fun updateRateLabel() {
@@ -291,6 +364,10 @@ class MainActivity : AppCompatActivity() {
 
     companion object {
         private const val TAG = "MainActivity"
+
+        /** Preferències de l'usuari (avui només l'idioma de lectura). */
+        private const val PREFS_NAME = "share2speech"
+        private const val PREF_KEY_LANGUAGE_TAG = "language_tag"
 
         /** Finestrina per detectar la mateixa intenció reenviada pel sistema. */
         private const val DUPLICATE_WINDOW_MS = 3_000L

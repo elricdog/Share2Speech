@@ -9,6 +9,7 @@ import android.os.Looper
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.util.Log
+import com.share2speech.util.SpeechLanguage
 import com.share2speech.util.SpeechTextSplitter
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicLong
@@ -42,6 +43,12 @@ import java.util.concurrent.atomic.AtomicLong
  *
  *  6. **Avaluació de memòria.** Es registra un [ComponentCallbacks2] amb el context
  *     d'aplicació per aturar la locució quan el sistema té pressió de memòria.
+ *
+ *  7. **Idioma elegible.** [applyPreferredLanguage] permet que l'usuari imposi un idioma
+ *     (català, castellà, anglès) per sobre de la cadena de prioritats. La tria es fa
+ *     efectiva immediatament si el motor ja està llest i, si no, a la inicialització. La
+ *     responsabilitat de desar-la (SharedPreferences) és de la UI: el gestor no toca
+ *     disc, cosa que el manté provable sense context d'Android.
  */
 class TextToSpeechManager(
     context: Context,
@@ -50,7 +57,9 @@ class TextToSpeechManager(
      * `Configuration` d'una `Activity`) perquè el gestor no depengui de la UI.
      */
     private val localeResolver: () -> Locale = { Locale.getDefault() },
-    private val onStateChange: (EngineState) -> Unit = {}
+    private val onStateChange: (EngineState) -> Unit = {},
+    /** Etiqueta d'idioma desada per l'usuari ([SpeechLanguage.AUTO_TAG] = decideix l'app). */
+    initialPreferredTag: String = SpeechLanguage.AUTO_TAG
 ) {
 
     /** Estat observable del motor, reflectit a la UI. */
@@ -93,18 +102,18 @@ class TextToSpeechManager(
     private val alive: Boolean get() = !shutdownCalled
 
     /**
-     * Idiomes candidats, en ordre de prioritat: català → castellà → anglès → idioma del
-     * dispositiu → anglès genèric. Els duplicats es descarten mantenint l'ordre.
+     * Idiomes candidats, en ordre de prioritat: l'idioma triat per l'usuari (si n'hi ha) →
+     * català → castellà → anglès → idioma del dispositiu → anglès genèric. Els duplicats es
+     * descarten mantenint l'ordre.
      */
-    private val candidateLocales: List<Locale> by lazy {
-        listOf(
-            Locale("ca", "ES"),
-            Locale("es", "ES"),
-            Locale("en", "US"),
-            localeResolver(),
-            Locale.ENGLISH
-        ).filter { it.language.isNotEmpty() }.distinctBy { it.toLanguageTag() }
-    }
+    private var candidateLocales: List<Locale> = buildCandidateLocales(initialPreferredTag)
+
+    /** Etiqueta d'idioma en vigor ([SpeechLanguage.AUTO_TAG] si l'usuari no n'ha triat cap). */
+    var preferredTag: String = initialPreferredTag
+        private set
+
+    private fun buildCandidateLocales(tag: String): List<Locale> =
+        SpeechLanguage.candidates(tag, localeResolver())
 
     /** S'emet només si el motor pot parlar (inicialitzat i amb dades d'idioma). */
     val isReady: Boolean get() = alive && initialized && engineUsable
@@ -208,46 +217,79 @@ class TextToSpeechManager(
                 return@post
             }
 
-            val result = resolveLocale()
-            val locale = result.locale
-            when {
-                locale == null -> {
-                    engineUsable = false
-                    engineDetectedFlag = true
-                    // Res a llegir més tard: sense idioma no hi ha locució possible.
-                    pendingText = null
-                    Log.e(TAG, "Cap idioma acceptable (status=${result.status}) per a $candidateLocales")
-                    publishState(EngineState.MissingData(candidateLocales))
-                    return@post
-                }
+            applyLocaleResult(resolveLocale(), drainPendingText = true)
+        }
+    }
 
-                result.status == TextToSpeech.LANG_MISSING_DATA -> {
-                    // Idioma triat però sense paquets de veu: cal descarregar-los.
-                    engineUsable = false
-                    engineDetectedFlag = true
-                    appliedLocale = locale
-                    pendingText = null
-                    requestVoiceDataDownload(locale)
-                    publishState(EngineState.MissingData(listOf(locale)))
-                    return@post
-                }
+    /**
+     * Converteix el resultat de [resolveLocale] en estat observable.
+     *
+     * @param drainPendingText `true` només des del callback d'inicialització: és el punt on
+     * una locució en cua (p. ex. un text compartit que ha arribat abans que el motor) ha de
+     * començar sola.
+     * @return l'idioma operatiu, o `null` si el motor no pot parlar.
+     */
+    private fun applyLocaleResult(result: LocaleResult, drainPendingText: Boolean): Locale? {
+        val locale = result.locale
+        if (locale == null) {
+            engineUsable = false
+            engineDetectedFlag = true
+            // Res a llegir més tard: sense idioma no hi ha locució possible.
+            pendingText = null
+            Log.e(TAG, "Cap idioma acceptable (status=${result.status}) per a $candidateLocales")
+            publishState(EngineState.MissingData(candidateLocales))
+            return null
+        }
 
-                else -> {
-                    initialized = true
-                    engineUsable = true
-                    engineDetectedFlag = true
-                    appliedLocale = locale
-                    applySpeechParams()
-                    installProgressListener()
-                    publishState(EngineState.Ready(locale))
-                    // La lectura comença tan aviat com el motor està preparat.
-                    pendingText?.let { text ->
-                        pendingText = null
-                        speak(text)
-                    }
-                }
+        if (result.status == TextToSpeech.LANG_MISSING_DATA) {
+            // Idioma triat però sense paquets de veu: cal descarregar-los.
+            engineUsable = false
+            engineDetectedFlag = true
+            appliedLocale = locale
+            pendingText = null
+            requestVoiceDataDownload(locale)
+            publishState(EngineState.MissingData(listOf(locale)))
+            return null
+        }
+
+        initialized = true
+        engineUsable = true
+        engineDetectedFlag = true
+        appliedLocale = locale
+        applySpeechParams()
+        installProgressListener()
+        publishState(EngineState.Ready(locale))
+        if (drainPendingText) {
+            // La lectura comença tan aviat com el motor està preparat.
+            pendingText?.let { text ->
+                pendingText = null
+                speak(text)
             }
         }
+        return locale
+    }
+
+    /**
+     * Canvia l'idioma preferit (el selector de la UI) i el torna a aplicar de seguida si el
+     * motor ja era operatiu. Si encara s'està inicialitzant, la tria queda desada i la
+     * inicialització en curs ja la farà servir: [pendingText] no es toca, així es conserva
+     * la lectura automàtica del text compartit.
+     *
+     * @return l'idioma realment aplicat. Si és `null` o no correspon a [tag] (veure
+     * [SpeechLanguage.matches]), el motor ha caigut al següent candidat disponible.
+     */
+    fun applyPreferredLanguage(tag: String): Locale? {
+        preferredTag = tag
+        candidateLocales = buildCandidateLocales(tag)
+
+        if (tts == null) return null
+        if (engineDetectedFlag == null) {
+            Log.d(TAG, "Idioma preferit $tag aplicat quan acabi la inicialització")
+            return null
+        }
+        // Una locució en curs no pot canviar de veu a mitja frase: primer s'atura.
+        stop()
+        return applyLocaleResult(resolveLocale(), drainPendingText = false)
     }
 
     /**

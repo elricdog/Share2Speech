@@ -20,7 +20,12 @@ CONTEXT QUE HAS DE PRESUPOSAR:
 - Codi en Kotlin, UI de vistes clàssiques (XML + findViewById), sense Compose.
 - minSdk 24, compileSdk/targetSdk 35, AGP 8.7.3, Gradle 8.9 (wrapper), Kotlin 2.0.21, JDK 17/21.
 - Cap permís declarat, cap connexió de xarxa, cap dependència de tercers de runtime.
-- Textos d'UI i comentaris en català; fitxers UTF-8 sense BOM.
+- Comentaris i textos per defecte en català; UI trilingüe amb `values/` (català),
+  `values-en/` (anglès) i `values-es/` (castellà), triats per l'idioma del sistema.
+  Fitxers UTF-8 sense BOM.
+- Tema `…NoActionBar` amb `Toolbar` (`@+id/appBar`) dins del layout i
+  `fitsSystemWindows` a la arrel: així la barra no tapa el contingut amb l'edge-to-edge
+  obligatori d'Android 15 (targetSdk 35).
 
 FASE 1 — ANÀLISI OBLIGATÒRIA ABANS DE MODIFICAR RES
 1. Llista tots els fitxers del repositori (inclosos ocults: .gitignore, .vscode/, gradle/).
@@ -48,8 +53,17 @@ FASE 2 — ENTENDIMENT DE L'ARQUITECTURA
    b2) un text vàlid mai no es perd: si el motor encara no ha respost a la inicialització,
       queda a pendingText i es llegeix des del callback;
    c) cap lectura duplicada (singleTask + android:configChanges + finestra de deduplicació);
-   d) ordre d'idiomes ca-ES → es-ES → en-US → idioma del dispositiu → en, amb fallback per
-      idioma base usant getAvailableLanguages();
+   d) idioma de lectura: si l'usuari n'ha triat un (SharedPreferences
+      `share2speech`/`language_tag`), va primer; després ca-ES → es-ES → en-US → idioma del
+      dispositiu → en, amb fallback per idioma base usant getAvailableLanguages(). La tria
+      s'aplica amb applyPreferredLanguage() i es reaplica a la següent arrencada;
+   d2) la barra superior és un `Toolbar` dins del layout amb el tema `NoActionBar` i
+      `fitsSystemWindows` a la arrel (Android 15 edge-to-edge); amb un tema `…DarkActionBar`
+      la barra tapa la targeta d'estat;
+   d3) el text compartit vàlid també s'escriu al camp «Text a llegir» (sense punts de
+      suspensió) perquè es pugui tornar a escoltar;
+   d4) les tres còpies de strings.xml (values, values-en, values-es) han de tenir exactament
+      les mateixes claus;
    e) <queries> amb android.intent.action.TTS_SERVICE al manifest (Android 11+);
    f) TextToSpeech.shutdown() només a onDestroy(), stop() a onStop(); cap callback després
       de shutdown();
@@ -69,8 +83,10 @@ FASE 3 — PLANIFICACIÓ DE CANVIS
 FASE 4 — IMPLEMENTACIÓ
 14. Aplica els canvis amb edicions quirúrgiques sobre els fitxers existents. No reescriguis
     sencers fitxers que ja funcionen; no reformatejos fitxers fora de l'abast.
-15. Manté la coherència: R.id del layout ↔ MainActivity.bindViews(); claus de strings.xml ↔
-    usos a codi i layouts; versions del catàleg ↔ build files ↔ documentació.
+15. Manté la coherència: R.id del layout ↔ MainActivity.bindViews(); claus de strings.xml
+    (values, values-en i values-es han de coincidir) ↔ usos a codi i layouts; opcions del
+    selector d'idioma ↔ `SpeechLanguage.OPTION_TAGS` ↔ versions del catàleg ↔ build files ↔
+    documentació.
 16. Conserva la gestió d'errors: tot punt d'entrada del framework (OnInitListener,
     UtteranceProgressListener, speak, setLanguage, isLanguageAvailable, getAvailableLanguages,
     constructor TextToSpeech, extres de l'Intent) dins de try/catch amb registre.
@@ -95,14 +111,19 @@ FASE 5 — VERIFICACIÓ (obligatòria després de cada modificació rellevant)
     Kotlin ↔ KGP, compileSdk ↔ llibreries AndroidX, Java/Kotlin jvmTarget,
     minSdk ↔ APIs usades (p. ex. getLocales(), getAvailableLanguages(), speak amb Bundle).
 21. Verifica en dispositiu/emulator si tens ADB disponible, seguint el pla de proves de
-    README.md (secció 9), com a mínim: obertura directa, compartició amb text vàlid,
-    compartició buida, text llarg, aturada, absència de duplicats i selecció d'idioma.
+    README.ca.md (secció 9, 12 casos), com a mínim: obertura directa, compartició amb text
+    vàlid, compartició buida, text llarg, aturada, absència de duplicats, selector d'idioma
+    (i que la tria sobrevisqui a un tancament forçat) i idioma de la interfície.
     Ordres útils:
       adb devices
       adb install -r -t app/build/outputs/apk/debug/app-debug.apk
       adb shell am start -a android.intent.action.SEND -t text/plain \
         --es android.intent.extra.TEXT "Prova" -n com.share2speech.debug/com.share2speech.MainActivity
       adb logcat -s MainActivity:V TtsManager:V
+      adb shell cmd locale set-app-locales com.share2speech.debug --locales ca-ES
+        (força l'idioma de la UI d'aquesta app, Android 13+; equivalent a l'ajust del sistema)
+      adb shell uiautomator dump /sdcard/ui.xml && adb pull /sdcard/ui.xml
+        (comprova resource-id, text i bounds: evita solapaments com el de la barra superior)
 
 FASE 6 — DOCUMENTACIÓ
 22. Actualitza README.md (taula de versions, instruccions de compilació/signatura/ADB, pla de
@@ -138,8 +159,9 @@ RESTRICCIONS
 2. Enganxa el prompt al xat de l'assistent i afegeix a sota la petició concreta, per exemple:
 
    ```text
-   PETICIÓ CONCRETA: afegeix un selector per triar la veu concreta dins de l'idioma seleccionat
-   i desa l'elecció entre sessions sense afegir dependències noves.
+   PETICIÓ CONCRETA: afegeix un botó que llegeixi el text del porta-retalls quan l'app s'obre
+   sense intenció de compartició, sense demanar permisos nous i sense trencar la lectura
+   automàtica ni la deduplicació.
    ```
 
 3. Deixa que l'assistent completi les fases 1 i 2 abans d'acceptar cap canvi de codi.
@@ -151,13 +173,15 @@ RESTRICCIONS
 ```text
 Analitza Share2Speech (Kotlin, AGP 8.7.3, Gradle 8.9, Kotlin 2.0.21, compileSdk 35, minSdk 24).
 Llegeix primer AGENTS.md i AI_PROJECT_CONTEXT.md; després app/build.gradle.kts,
-AndroidManifest.xml, MainActivity.kt, tts/TextToSpeechManager.kt, util/SharedTextExtractor.kt
-i util/SpeechTextSplitter.kt.
+AndroidManifest.xml, MainActivity.kt, tts/TextToSpeechManager.kt, util/SharedTextExtractor.kt,
+util/SpeechTextSplitter.kt, util/SpeechLanguage.kt i els tres res/values*/strings.xml.
 Preserva aquests invariants: lectura automàtica amb ACTION_SEND (encara que arribi abans que
 el motor estigui llest), QUEUE_FLUSH a la primera locució i QUEUE_ADD per als fragments d'un
-text llarg, cap lectura duplicada (singleTask + configChanges + deduplicació), ordre
-ca-ES→es-ES→en-US→dispositiu, <queries> TTS_SERVICE, shutdown() a onDestroy(). Sense permisos
-ni xarxa nous.
+text llarg, cap lectura duplicada (singleTask + configChanges + deduplicació), idioma de
+lectura triat per l'usuari (SharedPreferences) i si és «automàtic» ca-ES→es-ES→en-US→
+dispositiu, UI trilingüe (values=ca per defecte, values-en, values-es) amb les mateixes claus,
+Toolbar dins del layout amb tema NoActionBar + fitsSystemWindows, <queries> TTS_SERVICE,
+shutdown() a onDestroy(). Sense permisos ni xarxa nous.
 Després de cada canvi: .\gradlew.bat :app:assembleDebug :app:testDebugUnitTest :app:lintDebug
 Actualitza README.md i AI_PROJECT_CONTEXT.md. Informa fitxers modificats i errors pendents.
 Petició: <ESCRIU-HI EL CANVI>

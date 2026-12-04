@@ -18,6 +18,8 @@ el llegeix en veu alta amb `android.speech.tts.TextToSpeech`.
 - Punt d'entrada únic: [`app/src/main/java/com/share2speech/MainActivity.kt`](app/src/main/java/com/share2speech/MainActivity.kt)
 - Capa de veu (l'únic lloc on hi ha `TextToSpeech`): [`app/src/main/java/com/share2speech/tts/TextToSpeechManager.kt`](app/src/main/java/com/share2speech/tts/TextToSpeechManager.kt)
 - Interpretació d'intencions (nucli pur, testejable): [`app/src/main/java/com/share2speech/util/SharedTextExtractor.kt`](app/src/main/java/com/share2speech/util/SharedTextExtractor.kt)
+- Idioma de lectura (nucli pur, testejable): [`app/src/main/java/com/share2speech/util/SpeechLanguage.kt`](app/src/main/java/com/share2speech/util/SpeechLanguage.kt)
+- Textos de la UI en tres idiomes: [`res/values/strings.xml`](app/src/main/res/values/strings.xml) (català, per defecte), [`values-en`](app/src/main/res/values-en/strings.xml) i [`values-es`](app/src/main/res/values-es/strings.xml)
 - Versions centralitzades a [`gradle/libs.versions.toml`](gradle/libs.versions.toml)
 
 ## 2. Invariants del projecte (NO trencar mai)
@@ -39,7 +41,10 @@ Aquests comportaments són la raó de ser de l'app. Si un canvi en trenca un, el
    quant si el sistema recrea l'activitat. Depèn de `launchMode="singleTask"`,
    `android:configChanges` i la finestra de deduplicació de `MainActivity`.
 4. **Ordre d'idiomes**: `ca-ES` → `es-ES` → `en-US` → idioma del dispositiu → anglès genèric,
-   amb fallback per idioma base quan el motor no accepta el país exacte.
+   amb fallback per idioma base quan el motor no accepta el país exacte. L'usuari pot posar un
+   idioma al davant amb el selector («Automàtic» = la cadena exacta de sempre); el selector
+   **afegeix** un candidat, mai no n'elimina. La tria es desa a `SharedPreferences` i
+   `applyPreferredLanguage()` **mai** no pot descartar el `pendingText` d'una compartició.
 5. **El text compartit no surt del dispositiu**: no afegiu xarxa, analítica, `HttpURLConnection`,
    serveis de tercers ni `Firebase`. Cap `<uses-permission>` nou sense justificació escrita.
 6. **Visibilitat TTS**: el manifest ha de conservar el bloc `<queries>` amb
@@ -51,6 +56,16 @@ Aquests comportaments són la raó de ser de l'app. Si un canvi en trenca un, el
    `UtteranceProgressListener`, `speak()`, `setLanguage()`) van embolicats amb `try/catch`.
 9. **Fil principal**: no s'hi fa cap treball intensiu ni bloqueig. No introduïu
    `Thread.sleep`, E/S de disc ni crides de xarxa al fil d'UI.
+10. **Text compartit visible i rellegible**: tot text vàlid que arriba per `ACTION_SEND`
+    s'escriu també al camp «Text a llegir», perquè l'usuari el pugui tornar a sentir sense
+    compartir-lo de nou.
+11. **Interfície en tres idiomes**: `res/values/strings.xml` (català, per defecte),
+    `res/values-en/` i `res/values-es/` han de contenir **exactament** les mateixes claus.
+    Si afegiu o canvieu una cadena d'un fitxer, canvieu les tres.
+12. **Barra d'aplicació dins del layout**: el tema és `NoActionBar` i la barra és un `Toolbar`
+    de `activity_main.xml` amb `fitsSystemWindows` a l'arrel. No la torneu a una `ActionBar`
+    d'AppCompat: a Android 15 (targetSdk 35, finestra d'extrem a extrem) tornaria a tapar la
+    targeta d'estat.
 
 ## 3. Regles de codi
 
@@ -68,8 +83,11 @@ Aquests comportaments són la raó de ser de l'app. Si un canvi en trenca un, el
   amplieu `SharedTextExtractor` (i els seus tests).
 - Cap `!!` sobre dades que vinguin d'un `Intent`, de l'SDK o de fitxers.
 - Cap recurs dur (cadenes, colors, mides) dins de `.kt` o de layouts: useu
-  `res/values/strings.xml` i `colors.xml`.
+  `res/values/strings.xml` (i els seus `values-en` / `values-es`) i `colors.xml`.
 - Manteniu la coherència de `R.id.*` entre `activity_main.xml` i `MainActivity.bindViews()`.
+- La lògica nova que no necessiti Android va a un objecte **pur** de `util/` (com
+  `SpeechLanguage`), amb les seves proves a `app/src/test/`. No la poseu a `MainActivity` si
+  es pot provar a la JVM.
 
 ## 4. Regles de Gradle i versions
 
@@ -117,10 +135,12 @@ Aquests comportaments són la raó de ser de l'app. Si un canvi en trenca un, el
 
 ## 6. Proves
 
-- Proves unitàries existents (JUnit 4 pla, sense Robolectric), 14 en total:
-  [`SharedTextExtractorTest.kt`](app/src/test/java/com/share2speech/util/SharedTextExtractorTest.kt) i
-  [`SpeechTextSplitterTest.kt`](app/src/test/java/com/share2speech/util/SpeechTextSplitterTest.kt).
-- Si afegiu comportament a `SharedTextExtractor` o a `SpeechTextSplitter`, afegiu-hi proves.
+- Proves unitàries existents (JUnit 4 pla, sense Robolectric), 24 en total:
+  [`SharedTextExtractorTest.kt`](app/src/test/java/com/share2speech/util/SharedTextExtractorTest.kt) (7),
+  [`SpeechTextSplitterTest.kt`](app/src/test/java/com/share2speech/util/SpeechTextSplitterTest.kt) (7) i
+  [`SpeechLanguageTest.kt`](app/src/test/java/com/share2speech/util/SpeechLanguageTest.kt) (10).
+- Si afegiu comportament a `SharedTextExtractor`, a `SpeechTextSplitter` o a `SpeechLanguage`,
+  afegiu-hi proves.
 - Si afegiu lògica nova, poseu-la en un objecte/funció **pura** perquè sigui testejable a JVM
   sense emulador.
 - El pla de proves manual de 10 casos és la secció 9 del `README.md`; cal verificar-lo després
@@ -150,6 +170,6 @@ Aquests comportaments són la raó de ser de l'app. Si un canvi en trenca un, el
 - [ ] `:app:testDebugUnitTest` correcte
 - [ ] `:app:lintDebug` sense errors (avisos justificats)
 - [ ] `:app:assembleRelease` correcte (R8 + shrinkResources)
-- [ ] Lectura automàtica i sense duplicats verificada (casos 1-10 del README)
+- [ ] Lectura automàtica i sense duplicats verificada (casos 1-12 del README.ca.md §9)
 - [ ] `README.md` i `AI_PROJECT_CONTEXT.md` actualitzats
 - [ ] Cap dependència ni permís nou no justificat

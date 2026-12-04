@@ -28,6 +28,12 @@ cap clic, sense compte i sense núvol.
 * **Lectura automàtica**, encara que la compartició arribi abans que el motor hagi acabat
   d'inicialitzar-se.
 * **Català primer**: `ca-ES` → `es-ES` → `en-US` → idioma del dispositiu → anglès genèric.
+* **L'idioma de la veu el trieu vosaltres**: *Automàtic*, català, castellà o anglès des de la
+  pantalla principal. La tria es desa i es torna a aplicar a cada arrencada. La interfície, a
+  més, segueix l'idioma del telèfon: **català, castellà o anglès**.
+* **El text compartit es queda al camp**: el que compartiu també s'escriu al camp «Text a
+  llegir», així que podeu prémer *Llegeix* tantes vegades com vulgueu (després d'Aturar, a
+  una altra velocitat o en un altre idioma) sense tornar a l'aplicació d'origen.
 * **Textos llargs**: fins a 20.000 caràcters, dividits en locucions encadenades.
 * **Sense lectures duplicades** ni en girar el dispositiu.
 
@@ -47,26 +53,28 @@ d'altres aplicacions i llegeix el text rebut **en veu alta immediatament**, sens
 interacció addicional, amb el motor natiu `android.speech.tts.TextToSpeech`.
 
 - Paquet: `com.share2speech` (les muntatges de depuració: `com.share2speech.debug`)
-- Idioma de la UI: català, amb prioritat de veu **ca-ES → es-ES → en-US → idioma del dispositiu**
+- Idioma de la UI: **català (per defecte), castellà o anglès**, segons l'idioma configurat a Android
+- Prioritat de veu: **ca-ES → es-ES → en-US → idioma del dispositiu**, amb un selector per forçar-ne una
 - Cap permís declarat i cap connexió de xarxa: el text compartit **mai no surt del dispositiu**
 
 📥 Per instal·lar l'aplicació al telèfon, sense compilar: **[install.ca.md](install.ca.md)**.
 
 ## Captures de pantalla
 
-| **Motor llest** — la targeta d'estat es posa verda quan hi ha una veu disponible. | **Destinació de Compartir** — Share2Speech apareix al menú Compartir del sistema per a text pla. |
+| **Motor llest** — la targeta d'estat es posa verda quan hi ha una veu disponible, amb el selector d'idioma just a sota. | **Destinació de Compartir** — Share2Speech apareix al menú Compartir del sistema per a text pla. |
 |---|---|
-| <img src="docs/screenshots/01-engine-ready.png" width="200" alt="Pantalla principal, motor llest"> | <img src="docs/screenshots/02-share-sheet.png" width="200" alt="Menú Compartir del sistema"> |
+| <img src="docs/screenshots-ca/01-engine-ready.png" width="200" alt="Pantalla principal, motor llest"> | <img src="docs/screenshots-ca/02-share-sheet.png" width="200" alt="Menú Compartir del sistema"> |
 
-| **Lectura automàtica** — el text compartit apareix a la targeta i comença a llegir-se tot sol. | **Text llarg** — un text de 2.400 caràcters es divideix en locucions i se llegeix sencer. |
+| **Lectura automàtica** — el text compartit apareix a la targeta, s'escriu al camp «Text a llegir» i comença a llegir-se tot sol. | **Text llarg** — un text de 2.400 caràcters es divideix en locucions i se llegeix sencer. |
 |---|---|
-| <img src="docs/screenshots/03-auto-read.png" width="200" alt="Lectura d'un text compartit"> | <img src="docs/screenshots/04-long-text.png" width="200" alt="Text llarg llegit"> |
+| <img src="docs/screenshots-ca/03-auto-read.png" width="200" alt="Lectura d'un text compartit"> | <img src="docs/screenshots-ca/04-long-text.png" width="200" alt="Text llarg llegit"> |
 
-| **Mode manual i controls** — escriviu text i ajusteu **velocitat** i **to**, i premeu *LLEGEIX*. | **Sense motor, sense fallada** — amb el motor TTS desactivat l'app mostra un error clar i continua usable. |
+| **Idioma de lectura** — *Automàtic*, català, castellà o anglès: el motor canvia de seguida i la tria es desa. | **Sense motor, sense fallada** — amb el motor TTS desactivat l'app mostra un error clar i continua usable. |
 |---|---|
-| <img src="docs/screenshots/05-manual-and-controls.png" width="200" alt="Camp manual i controls de velocitat i to"> | <img src="docs/screenshots/06-engine-unavailable.png" width="200" alt="Estat sense motor de veu"> |
+| <img src="docs/screenshots-ca/05-language-picker.png" width="200" alt="Selector de l'idioma de lectura"> | <img src="docs/screenshots-ca/06-engine-unavailable.png" width="200" alt="Estat sense motor de veu"> |
 
-*(Captures fetes a un emulator Pixel 7a, Android 15.)*
+*(Captures fetes a un emulator Pixel 7a amb Android 15. La versió anglesa del README fa servir les
+mateixes pantalles en anglès, a [`docs/screenshots/`](docs/screenshots/).)*
 
 ---
 
@@ -101,12 +109,15 @@ MainActivity ──► SharedTextExtractor (nucli pur, testejable)
         │  text net o null    │ deduplicació (text + finestra 3 s)
         ▼                     ▼
    mostrar a la UI ──► TextToSpeechManager ──► TextToSpeech (motor del sistema)
-                            │
-                            ├─ OnInitListener (asíncron)
-                            ├─ selecció d'idioma amb fallback
+   (targeta d'estat,        │
+    selector d'idioma,      ├─ OnInitListener (asíncron)
+    camp de text)           ├─ SpeechLanguage: primer l'idioma triat, després ca → es → en → dispositiu
                             ├─ SpeechTextSplitter (text llarg → diverses locucions)
                             ├─ QUEUE_FLUSH i després QUEUE_ADD + setSpeechRate/setPitch
+                            ├─ applyPreferredLanguage() a cada canvi del selector
                             └─ shutdown() a onDestroy()
+                                    ▲
+            SharedPreferences ──────┘  (etiqueta d'idioma, restaurada a onCreate)
 ```
 
 Fitxers clau:
@@ -117,7 +128,9 @@ Fitxers clau:
 | [`tts/TextToSpeechManager.kt`](app/src/main/java/com/share2speech/tts/TextToSpeechManager.kt) | tot el TextToSpeech (inicialització, idioma, paràmetres, locució, alliberament) |
 | [`util/SharedTextExtractor.kt`](app/src/main/java/com/share2speech/util/SharedTextExtractor.kt) | interpretació segura de `EXTRA_TEXT` / `EXTRA_TITLE` |
 | [`util/SpeechTextSplitter.kt`](app/src/main/java/com/share2speech/util/SpeechTextSplitter.kt) | divideix un text llarg en locucions (els motors TTS rebutgen entrades masses grans) |
-| [`res/layout/activity_main.xml`](app/src/main/res/layout/activity_main.xml) | interfície |
+| [`util/SpeechLanguage.kt`](app/src/main/java/com/share2speech/util/SpeechLanguage.kt) | mapa pur entre l'etiqueta d'idioma desada a les preferències i els `Locale` candidats que es proposen al motor |
+| [`res/layout/activity_main.xml`](app/src/main/res/layout/activity_main.xml) | interfície (barra d'aplicació inclosa, per no dependre de l'ActionBar) |
+| [`res/values/strings.xml`](app/src/main/res/values/strings.xml) + [`values-en`](app/src/main/res/values-en/strings.xml) + [`values-es`](app/src/main/res/values-es/strings.xml) | textos en català (per defecte), anglès i castellà |
 | [`AndroidManifest.xml`](app/src/main/AndroidManifest.xml) | intent filters, `<queries>` TTS, `singleTask`, `configChanges` |
 
 Explicació completa: [`AI_PROJECT_CONTEXT.md`](AI_PROJECT_CONTEXT.md).
@@ -156,15 +169,19 @@ Share2Speech/
         │   │   ├── MainActivity.kt
         │   │   ├── tts/TextToSpeechManager.kt
         │   │   ├── util/SharedTextExtractor.kt
+        │   │   ├── util/SpeechLanguage.kt                 // etiqueta d'idioma ↔ Locale
         │   │   └── util/SpeechTextSplitter.kt
         │   └── res/
         │       ├── drawable/{ic_launcher_background,ic_launcher_foreground,ic_status_dot,bg_card}.xml
         │       ├── layout/activity_main.xml
         │       ├── mipmap-anydpi/{ic_launcher,ic_launcher_round}.xml          // API 24-25
         │       ├── mipmap-anydpi-v26/{ic_launcher,ic_launcher_round}.xml      // API 26+
-        │       ├── values/{strings,colors,themes}.xml
+        │       ├── values/{strings,colors,themes}.xml     // català (per defecte)
+        │       ├── values-en/strings.xml                  // anglès
+        │       ├── values-es/strings.xml                  // castellà
         │       └── values-night/colors.xml
         ├── test/java/com/share2speech/util/SharedTextExtractorTest.kt
+        ├── test/java/com/share2speech/util/SpeechLanguageTest.kt
         └── test/java/com/share2speech/util/SpeechTextSplitterTest.kt
 ```
 
@@ -353,7 +370,7 @@ Get-ChildItem .\app\build\outputs\apk\debug\
 ### 5.2 Proves unitàries i anàlisi estàtica
 
 ```powershell
-.\gradlew.bat :app:testDebugUnitTest   # 14 proves: SharedTextExtractor + SpeechTextSplitter
+.\gradlew.bat :app:testDebugUnitTest   # 24 proves: SharedTextExtractor + SpeechTextSplitter + SpeechLanguage
 .\gradlew.bat :app:lintDebug           # informe a app/build/reports/lint-results-debug.html
 .\gradlew.bat :app:assembleRelease     # release minificat (R8), sense signar
 .\gradlew.bat clean                    # neteja
@@ -576,6 +593,10 @@ adb shell am start -a android.intent.action.SEND -t text/plain \
 | `SharedTextExtractor` com a objecte pur | Testable a JVM sense Robolectric; aïlla el tractament d'intencions malformades (`ClassCastException` per extras no-String). |
 | UI amb vistes clàssiques + `findViewById` | Sense Compose ni ViewBinding: pila mínima, compilació ràpida, edició còmoda des de VS Code. |
 | `monochrome` a la icona adaptativa | Icones temàtiques d'Android 13+. |
+| Tema `NoActionBar` i barra d'aplicació com a `Toolbar` dins del layout | Android 15 (API 35) obliga les apps amb `targetSdk 35` a dibuixar d'extrem a extrem, i l'ActionBar d'AppCompat quedava **a sobre** de la targeta «Motor de veu». Amb la barra dins del flux normal i `android:fitsSystemWindows="true"` a l'arrel, no se superposa ni a Android 7 ni a Android 15. |
+| L'idioma triat es desa a `SharedPreferences` i s'aplica amb `applyPreferredLanguage()` | Recrear el motor seria car trencaria la lectura automàtica: només es torna a resoldre el `Locale`. Si la tria arriba mentre el motor encara s'inicia, `pendingText` es conserva intacte. |
+| L'idioma del motor i l'idioma de la interfície són coses separades | La UI la tria Android segons l'idioma del sistema (fitxers `values`, `values-en`, `values-es`); la veu la tria l'usuari. Posar un selector d'idioma d'aplicació dins l'app duplicaria l'estat sense benefici. |
+| El text compartit s'escriu també al camp «Text a llegir» | Per poder-lo rellegir, pausar-lo o canviar-lo d'idioma sense tornar a l'app d'origen. Es retalla al mateix límit que la previsualització però **sense** l'el·lipsi, perquè no es locucioni. |
 
 ---
 
@@ -594,9 +615,11 @@ l'ofereixi (p. ex. Google Text-to-Speech amb el paquet de veu `ca-ES` descarrega
 | 5 | Text llarg | Compartir un article de ~10.000 caràcters | Es llegeix **sencer**: es retalla a 20.000 caràcters i es divideix en locucions encadenades (≤1000 caràcters cadascuna, tallades per frases); la previsualitat s'acaba amb «…»; la UI no es bloqueja. |
 | 6 | Contingut buit o invàlid | Compartir text buit, o només un `content://` sense títol (vegeu §7.7) | Cap lectura; toast «La intenció rebuda no conté text vàlid»; cap `FATAL` a `logcat`. |
 | 7 | Motor no disponible | Desactiveu el motor TTS (Ajustos → Aplicacions → Mostra sistemes → *Text to speech* → Desactiva) i reinicieu l'app | Indicador vermell «no n'hi ha cap instal·lat» o codi d'error; l'app continua usable; cap crash. |
-| 8 | Selecció d'idioma | Canvieu l'idioma del dispositiu (català → castellà → anglès) i torneu a obrir | L'etiqueta mostra l'idioma aplicat. Amb `ca-ES` disponible es llegeix en català; si no, cau a `es-ES` i després a `en-US`. |
+| 8 | Selecció d'idioma (automàtica) | Canvieu l'idioma del dispositiu (català → castellà → anglès) i torneu a obrir, amb el selector a *Automàtic* | L'etiqueta mostra l'idioma aplicat. Amb `ca-ES` disponible es llegeix en català; si no, cau a `es-ES` i després a `en-US`. La **interfície** també canvia d'idioma (català / castellà / anglès). |
 | 9 | Aturar durant la lectura | Prem **Atura** mentre llegeix | Silenci immediat; la cua queda buida. |
 | 10 | Sense lectures duplicades | Compartir el mateix text dues vegades en menys de 3 s; girar el dispositiu mentre llegeix; prémer *Recent → tornar* | Una sola locució per compartició; la rotació no reinicia la lectura ni la duplica. |
+| 11 | Selector d'idioma de lectura | Obriu **Idioma de lectura** i trieu *Castellà*, *Anglès* i finalment *Automàtic* | L'etiqueta d'estat passa a `(es-ES)`, `(en-US)` i torna a `(ca-ES)` a l'instant, sense reiniciar l'app. Si el motor no té veu d'aquell idioma, es fa servir el següent candidat i apareix un avís. Forçant la parada i reencetant l'app, la tria es manté. |
+| 12 | Rellegir el text compartit | Compartir un text, prémer **Atura** i després **Llegeix** (o canviar la velocitat i tornar a llegir) | El text compartit ja és escrit al camp «Text a llegir» i es torna a llegir sencer, sense tornar a passar per l'aplicació d'origen. |
 
 Proves addicionals de regressió:
 

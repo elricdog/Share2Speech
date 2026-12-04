@@ -1,4 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+    Idioma PER DEFECTE de l'aplicació: català.
+    Les traduccions són a values-en/ (anglès) i values-es/ (castellà). Android tria el fitxer
+    segons l'idioma configurat al sistema; si no és cap dels tres, es fa servir aquest.
+-->
 <resources>
     <string name="app_name">Share2Speech</string>
 
@@ -13,7 +18,14 @@
     <!-- Seccions -->
     <string name="shared_text_title">Text rebut per «Comparteix»</string>
     <string name="shared_text_empty">Encara no has rebut cap text. Obre una aplicació (navegador, missatgeria, notes), tria «Comparteix» i selecciona Share2Speech.</string>
-    <string name="manual_text_title">Prova-ho manualment</string>
+    <string name="input_text_title">Text a llegir</string>
+
+    <!-- Idioma de lectura (triïble per l\'usuari i desat entre sessions) -->
+    <string name="language_title">Idioma de lectura</string>
+    <string name="language_auto">Automàtic (idioma del sistema)</string>
+    <string name="language_ca">Català</string>
+    <string name="language_es">Castellà</string>
+    <string name="language_en">Anglès</string>
 
     <!-- Controls -->
     <string name="hint_manual_text">Escriviu o enganxeu el text a llegir…</string>
@@ -27,7 +39,9 @@
     <string name="msg_speak_failed">No s\'ha pogut començar la lectura. Revisa l\'estat del motor.</string>
     <string name="msg_invalid_share">La intenció rebuda no conté text vàlid.</string>
     <string name="msg_engine_missing">Cal instal·lar un motor de text a veu (Ajustos > Idiomes > Sortida de text a veu).</string>
+    <string name="msg_language_unavailable">El motor no ofereix aquest idioma: s\'ha aplicat %1$s.</string>
 
     <!-- Accessibilitat -->
     <string name="cd_status_dot">Indicador cromàtic de l\'estat del motor</string>
+    <string name="cd_language_spinner">Selector de l\'idioma de lectura</string>
 </resources>

@@ -3,8 +3,13 @@
     <!--
         Tema basejat en Material Components (ja present via com.google.android.material).
         No s'afegeix CapCompat ni Material3: es manté la pila de dependències mínima.
+
+        La variant és **NoActionBar** a propòsit: a Android 15 (API 35) una app amb
+        targetSdk 35 sempre es dibuixa d'extrem a extrem i l'ActionBar d'AppCompat
+        flota sobre el contingut (tapava la targeta "Motor de veu"). La barra d'aplicació
+        és un Toolbar dins de activity_main.xml, dins del flux normal de la UI.
     -->
-    <style name="Theme.Share2Speech" parent="Theme.MaterialComponents.DayNight.DarkActionBar">
+    <style name="Theme.Share2Speech" parent="Theme.MaterialComponents.DayNight.NoActionBar">
         <item name="colorPrimary">@color/brand_primary</item>
         <item name="colorPrimaryVariant">@color/brand_primary_dark</item>
         <item name="colorOnPrimary">@color/brand_on_primary</item>

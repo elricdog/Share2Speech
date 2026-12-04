@@ -49,15 +49,20 @@ Because the app is signed with the same key, no uninstall is needed.
 
 ## 3. First run
 
-1. Open **Share2Speech**.
-2. The status card goes from *iniciant…* (yellow) to **Motor de veu: llest (ca-ES)** (green) when
-   a voice is available. The app UI is in Catalan.
+1. Open **Share2Speech**. The interface appears in **Catalan, Spanish or English**, whichever
+   language your phone uses — there is nothing to configure.
+2. The status card goes from *initialising…* (yellow) to **Speech engine: ready (ca-ES)** (green)
+   when a voice is available.
 3. Try it:
    - Open a browser or a notes app, select some text, tap **Share**, choose **Share2Speech**.
-     The text starts being read **immediately**, without pressing anything.
-   - Or type text in the field on the main screen and tap **LLEGEIX**.
-   - **ATURA** stops the reading, and so does leaving the app (pressing *Home*).
-   - The **Velocitat** and **To** sliders adjust the reading speed and pitch.
+     The text starts being read **immediately**, without pressing anything — and it also appears
+     in the **Text to read** box, so you can play it again later.
+   - Or type text in the **Text to read** box and tap **READ**.
+   - **STOP** ends the reading, and so does leaving the app (pressing *Home*).
+   - The **Speed** and **Pitch** sliders adjust the reading speed and pitch.
+4. Want a different voice language? Use **Reading language**: *Automatic* keeps the built-in
+   order, or pick Catalan, Spanish or English. The choice is saved and used from then on — it
+   does not change the language of the interface, only the voice.
 
 ## 4. Checking the engine
 
@@ -69,9 +74,13 @@ If the status card is red, no text-to-speech engine is available:
 
 ### Catalan voice
 
-The app prefers `ca-ES`, then `es-ES`, then `en-US`, then the device language. To get a Catalan
-voice with the Google engine: *Text-to-speech output → Google Text-to-speech → Install voice
-data → Català*. Without it, the text is still read — in Spanish or English.
+With **Reading language → Automatic**, the app prefers `ca-ES`, then `es-ES`, then `en-US`, then
+the device language. To get a Catalan voice with the Google engine: *Text-to-speech output →
+Google Text-to-speech → Install voice data → Català*. Without it, the text is still read — in
+Spanish or English.
+
+Picking a language in **Reading language** forces that one first. If the engine has no voice for
+it, the app says so and falls back to the next available language.
 
 ## 5. Uninstall
 
@@ -91,7 +100,9 @@ Nothing is left behind: the app stores no accounts, no history and no files.
 | "App already installed" when updating | An older build signed with a different key is present (e.g. the debug variant `com.share2speech.debug`). Uninstall it and reinstall |
 | Share2Speech is not in the share sheet | The other app is not sharing `text/plain`. In Chrome use *Share → Share as text*; some apps share a card instead of text |
 | Nothing is read, status is green | Check the media volume. Also check *Text-to-speech output* — the engine may have been disabled |
-| Reads in Spanish, not Catalan | Install the Catalan voice data (see above) |
+| Reads in Spanish, not Catalan | Install the Catalan voice data (see above), and set *Reading language* to Catalan |
+| I changed *Reading language* and nothing changed | The engine has no voice for that language: the app shows which one it applied instead. Install the voice data in *Text-to-speech output → Install voice data* |
+| The interface is in a language I don't want | The interface follows the phone's language (Catalan, Spanish or English). Change it in *System settings → Languages*; the voice language is a separate setting inside the app |
 | Only part of a very long text is read | Texts are trimmed to 20 000 characters and split into chunks; report it as an [issue](https://github.com/elricdog/Share2Speech/issues) with your device model and TTS engine |
 | It stops when I leave the app | Intentional: audio is stopped when the app goes to the background, so no background service or notification permission is needed |
 | `adb devices` lists nothing | Use a data cable, select *File transfer* as the USB mode, enable *USB debugging* and accept the "Allow USB debugging?" prompt |

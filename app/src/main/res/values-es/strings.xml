@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Traducción al castellano. El idioma por defecto (values/strings.xml) es el catalán. -->
+<resources>
+    <string name="app_name">Share2Speech</string>
+
+    <!-- Estado del motor de voz -->
+    <string name="status_engine_initializing">Motor de voz: iniciando…</string>
+    <string name="status_engine_ready">Motor de voz: listo (%1$s)</string>
+    <string name="status_engine_no_data">Motor de voz: faltan datos de idioma</string>
+    <string name="status_engine_not_installed">Motor de voz: no hay ninguno instalado</string>
+    <string name="status_engine_init_failed">Motor de voz: error de inicialización (%1$d)</string>
+    <string name="status_engine_shutdown">Motor de voz: detenido</string>
+
+    <!-- Secciones -->
+    <string name="shared_text_title">Texto recibido por «Compartir»</string>
+    <string name="shared_text_empty">Todavía no has recibido ningún texto. Abre una aplicación (navegador, mensajería, notas), elige «Compartir» y selecciona Share2Speech.</string>
+    <string name="input_text_title">Texto a leer</string>
+
+    <!-- Idioma de lectura -->
+    <string name="language_title">Idioma de lectura</string>
+    <string name="language_auto">Automático (idioma del sistema)</string>
+    <string name="language_ca">Catalán</string>
+    <string name="language_es">Castellano</string>
+    <string name="language_en">Inglés</string>
+
+    <!-- Controles -->
+    <string name="hint_manual_text">Escribe o pega el texto a leer…</string>
+    <string name="action_speak">Leer</string>
+    <string name="action_stop">Parar</string>
+    <string name="label_rate">Velocidad: %1$.2f×</string>
+    <string name="label_pitch">Tono: %1$.2f</string>
+
+    <!-- Mensajes -->
+    <string name="msg_text_empty">No hay texto para leer.</string>
+    <string name="msg_speak_failed">No se ha podido empezar la lectura. Revisa el estado del motor.</string>
+    <string name="msg_invalid_share">La intención recibida no contiene texto válido.</string>
+    <string name="msg_engine_missing">Instala un motor de texto a voz (Ajustes &gt; Idiomas &gt; Salida de texto a voz).</string>
+    <string name="msg_language_unavailable">El motor no ofrece este idioma: se ha aplicado %1$s.</string>
+
+    <!-- Accesibilidad -->
+    <string name="cd_status_dot">Indicador cromático del estado del motor</string>
+    <string name="cd_language_spinner">Selector del idioma de lectura</string>
+</resources>

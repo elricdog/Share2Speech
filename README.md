@@ -35,6 +35,12 @@ hear than look at.
   no Hilt, no Room, no coroutines — classic views and a plain lifecycle, on purpose.
 * **Catalan-first voice order**: `ca-ES` → `es-ES` → `en-US` → device locale → generic English,
   with a base-language fallback when the engine doesn't accept the exact region.
+* **You choose the voice language**: *Automatic*, Catalan, Spanish or English in the main screen.
+  The choice is saved and reapplied on every start. The interface itself follows the phone's
+  language — **Catalan, Spanish or English** — with no setting to remember.
+* **Shared text stays in the box**: whatever you share is also written into the *Text to read*
+  field, so you can press *Read* again (after *Stop*, at another speed, in another language)
+  without going back to the source app.
 * **Long text works**: anything up to 20 000 characters is split into chained utterances, so a
   whole article is read instead of being rejected by the engine.
 * **Robust by design**: engine still initialising? the text waits and is read as soon as it is
@@ -72,15 +78,16 @@ maintained. Thank you 🙏
 |---|---|
 | <img src="docs/screenshots/01-engine-ready.png" width="200" alt="Main screen, engine ready"> | <img src="docs/screenshots/02-share-sheet.png" width="200" alt="Android share sheet"> |
 
-| **Automatic reading** — the shared text appears in the "Text received" card and starts playing on its own, in Catalan. | **Long text** — a 2 400-character text is split into chained utterances and read to the end. |
+| **Automatic reading** — the shared text appears in the "Text received" card, is written into the *Text to read* box and starts playing on its own. | **Long text** — a 2 400-character text is split into chained utterances and read to the end. |
 |---|---|
 | <img src="docs/screenshots/03-auto-read.png" width="200" alt="Reading a shared text"> | <img src="docs/screenshots/04-long-text.png" width="200" alt="Long text being read"> |
 
-| **Manual mode and controls** — type or paste anything, then adjust reading **speed** and **pitch** with the sliders and press *LLEGEIX*. | **No engine, no crash** — with the TTS engine disabled the app shows a clear error state and stays usable. |
+| **Reading language** — *Automatic*, Catalan, Spanish or English: the engine switches immediately and the choice survives a restart. | **No engine, no crash** — with the TTS engine disabled the app shows a clear error state and stays usable. |
 |---|---|
-| <img src="docs/screenshots/05-manual-and-controls.png" width="200" alt="Manual text with speed and pitch sliders"> | <img src="docs/screenshots/06-engine-unavailable.png" width="200" alt="Engine unavailable state"> |
+| <img src="docs/screenshots/05-language-picker.png" width="200" alt="Reading language selector"> | <img src="docs/screenshots/06-engine-unavailable.png" width="200" alt="Engine unavailable state"> |
 
-*(Screenshots taken on a Pixel 7a emulator, Android 15. The app UI is in Catalan.)*
+*(Screenshots taken on a Pixel 7a emulator, Android 15, with the system language set to English.
+The [Catalan README](README.ca.md) shows the very same screens in Catalan.)*
 
 ---
 
@@ -91,10 +98,12 @@ maintained. Thank you 🙏
 | Share target | `ACTION_SEND` + `text/plain` intent filter, so it appears in the share sheet of any app |
 | Automatic reading | As soon as the engine is initialised the received text is spoken — no user interaction. If the share arrives while the engine is still starting, the text is queued and read from `OnInitListener` |
 | Voice order | `ca-ES` → `es-ES` → `en-US` → device locale → generic `en`, with a base-language fallback when the exact region is refused, using `getAvailableLanguages()` |
+| Language choice | A spinner offers *Automatic* (the order above), Catalan, Spanish or English. The choice is persisted in `SharedPreferences`, applied to the running engine immediately and restored on the next start; if the engine has no voice for it, the next candidate is used and a toast says so |
+| Interface language | Catalan (default), Spanish and English resource sets — Android picks one from the system locale, no in-app switch |
 | Long text | Text is trimmed to 20 000 characters and split into ≤1000-character fragments (cut at sentence, then word boundaries); the first fragment uses `QUEUE_FLUSH`, the rest `QUEUE_ADD`, all sharing one `utteranceId` |
 | Stop and cleanup | `stop()` in `onStop()` (never audio in the background), `shutdown()` in `onDestroy()`; the `HOME` button stops playback immediately |
 | No duplicates | `launchMode="singleTask"` + `android:configChanges` + a 3-second dedupe window: the same intent is never read twice, even across rotation or activity recreation |
-| Manual testing | Editable field, `LLEGEIX` (read) and `ATURA` (stop) buttons, speed and pitch sliders |
+| Manual testing | The *Text to read* field (pre-filled with the last shared text), *Read* and *Stop* buttons, speed and pitch sliders |
 | Engine status | Live status dot + label: initialising / ready (with locale) / missing voice data / not installed / init error code |
 | Error handling | Null, empty, whitespace-only or bare `content://` extras → no reading, no crash, clear message. Every framework callback is wrapped in `try/catch` and guarded by an `alive` flag |
 | Privacy | Nothing is stored, nothing is uploaded. No `INTERNET` permission to begin with |
@@ -110,12 +119,15 @@ MainActivity ──► SharedTextExtractor (pure core, testable)
         │  clean text or null │ dedupe (text + 3 s window)
         ▼                     ▼
    show in UI ──────► TextToSpeechManager ──► TextToSpeech (system engine)
-                             │
-                             ├─ OnInitListener (async)
-                             ├─ locale selection with fallback
-                             ├─ SpeechTextSplitter (long text → fragments)
-                             ├─ QUEUE_FLUSH then QUEUE_ADD + setSpeechRate/setPitch
-                             └─ shutdown() in onDestroy()
+   (status card,          │
+    language spinner,     ├─ OnInitListener (async)
+    text box)             ├─ SpeechLanguage: chosen locale first, then ca → es → en → device
+                          ├─ SpeechTextSplitter (long text → fragments)
+                          ├─ QUEUE_FLUSH then QUEUE_ADD + setSpeechRate/setPitch
+                          ├─ applyPreferredLanguage() on every spinner change
+                          └─ shutdown() in onDestroy()
+                                  ▲
+              SharedPreferences ──┘  (language tag, restored at onCreate)
 ```
 
 | File | Responsibility |
@@ -124,6 +136,7 @@ MainActivity ──► SharedTextExtractor (pure core, testable)
 | [`tts/TextToSpeechManager.kt`](app/src/main/java/com/share2speech/tts/TextToSpeechManager.kt) | The **only** place that touches `android.speech.tts.*`: init, locale, parameters, queue, release |
 | [`util/SharedTextExtractor.kt`](app/src/main/java/com/share2speech/util/SharedTextExtractor.kt) | Safe, pure parsing of `EXTRA_TEXT` / `EXTRA_TITLE` |
 | [`util/SpeechTextSplitter.kt`](app/src/main/java/com/share2speech/util/SpeechTextSplitter.kt) | Pure chunker that keeps long texts readable (engines reject oversized input) |
+| [`util/SpeechLanguage.kt`](app/src/main/java/com/share2speech/util/SpeechLanguage.kt) | Pure mapping between the language tag stored in preferences and the `Locale` candidates handed to the engine |
 
 `TextToSpeechManager → MainActivity` (`onStateChange`) is the only way the engine state
 reaches the UI; the UI never queries `TextToSpeech` directly.
@@ -146,9 +159,10 @@ Share2Speech/
 │       │   ├── MainActivity.kt
 │       │   ├── tts/TextToSpeechManager.kt
 │       │   ├── util/SharedTextExtractor.kt
+│       │   ├── util/SpeechLanguage.kt       # language tag ↔ Locale (pure)
 │       │   └── util/SpeechTextSplitter.kt
-│       ├── main/res/…                   # layouts, strings (ca), colors, themes, icons
-│       └── test/java/com/share2speech/util/…   # 14 JVM unit tests
+│       ├── main/res/…                   # layout, strings (ca default, en, es), colors, icons
+│       └── test/java/com/share2speech/util/…   # 24 JVM unit tests
 ├── docs/                                # banner, screenshots, install guides
 ├── README.md · README.ca.md             # this file, and the Catalan one
 ├── install.md · install.ca.md           # end-user install guide
@@ -215,7 +229,7 @@ All versions live in [`gradle/libs.versions.toml`](gradle/libs.versions.toml).
 ```powershell
 # Windows (PowerShell)
 .\gradlew.bat :app:assembleDebug            # -> app\build\outputs\apk\debug\app-debug.apk
-.\gradlew.bat :app:testDebugUnitTest        # 14 unit tests (pure JVM, no emulator)
+.\gradlew.bat :app:testDebugUnitTest        # 24 unit tests (pure JVM, no emulator)
 .\gradlew.bat :app:lintDebug                # 0 errors expected
 ```
 
@@ -317,14 +331,17 @@ builds can be installed side by side.
 | Text queued while the engine has not answered | Guarantees automatic reading even when the share arrives during initialisation |
 | Long text split into fragments | Engines (Google's included) reject oversized input with `ERROR_INVALID_REQUEST (-8)`; the real limit is implementation-specific and not queryable from the public SDK, so a conservative 1000-character threshold is used and text is cut at sentence boundaries |
 | `stop()` in `onStop()`, `shutdown()` in `onDestroy()` | No background audio, therefore no foreground service, notification or extra permission |
-| Pure `SharedTextExtractor` / `SpeechTextSplitter` | Testable on the JVM without Robolectric or an emulator: 14 unit tests |
+| Pure `SharedTextExtractor` / `SpeechTextSplitter` / `SpeechLanguage` | Testable on the JVM without Robolectric or an emulator: 24 unit tests |
 | Classic views + `findViewById` | No Compose/ViewBinding: minimal stack, fast builds, comfortable editing from VS Code |
+| App bar is a `Toolbar` inside the layout, theme is `NoActionBar` | Android 15 (API 35) forces edge-to-edge windows for apps targeting SDK 35, and AppCompat's `ActionBar` then floats over the content — it covered the engine status card. The toolbar is a normal view and the root pays the window inset with `fitsSystemWindows` |
+| Language choice stored in `SharedPreferences`, applied through `applyPreferredLanguage()` | The engine object is expensive to recreate and the invariant "read as soon as it is ready" must survive a language change; only the locale is re-resolved, and a share that arrives mid-change stays queued |
+| Three `strings.xml` (Catalan default, `values-en`, `values-es`) | Android already localises the UI from the system locale; an in-app language switch would be a second source of truth and extra state |
 
 The full list, with the reasoning, is in [`AI_PROJECT_CONTEXT.md`](AI_PROJECT_CONTEXT.md).
 
 ## 9. Test plan
 
-Manual regression plan (10 cases, in Catalan, with the exact `adb` commands):
+Manual regression plan (12 cases, in Catalan, with the exact `adb` commands):
 **[README.ca.md §9](README.ca.md#9-pla-de-proves-i-verificació)**.
 
 Automated:

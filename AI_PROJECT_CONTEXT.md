@@ -33,11 +33,14 @@ flowchart LR
     C -->|speak / stop / setRate / setPitch| E[TextToSpeechManager]
     E -->|text llarg| H[SpeechTextSplitter<br/>nucli pur]
     H -->|llista de fragments| E
+    C -->|etiqueta d'idioma| I[SpeechLanguage<br/>nucli pur]
+    I -->|Locale candidats| E
+    C -->|llegeix i desa l'etiqueta| J[SharedPreferences<br/>share2speech.xml]
     E -->|OnInitListener| F[android.speech.tts.TextToSpeech]
     E -->|1r fragment QUEUE_FLUSH, la resta QUEUE_ADD| F
     F -->|UtteranceProgressListener| E
     E -->|EngineState| C
-    C --> G[activity_main.xml<br/>statusDot · sharedText · manualInput · SeekBar]
+    C --> G[activity_main.xml<br/>Toolbar · statusDot · languageSpinner · sharedText · manualInput · SeekBar]
 ```
 
 La fletxa `E → C` (`onStateChange`) és l'única via per actualitzar la UI relacion amb el
@@ -61,11 +64,13 @@ motor; la UI no consulta mai `TextToSpeech` directament.
 | `tts/TextToSpeechManager.kt` | Tot el cicle de vida del motor, selecció d'idioma, paràmetres de veu, cua, alliberament |
 | `util/SharedTextExtractor.kt` | Interpretació segura i pura de `EXTRA_TEXT` / `EXTRA_TITLE` |
 | `util/SpeechTextSplitter.kt` | Divideix el text en fragments pronunciables (≤1000 caràcters, talls per frase o paraula, mai trenca un parell de caràcters) |
-| `res/layout/activity_main.xml` | Indicador d'estat, text rebut, camp manual, botons, sliders de velocitat i to |
-| `res/values/{strings,colors,themes}.xml`, `res/values-night/colors.xml` | Textos en català, paleta, tema Material DayNight |
+| `util/SpeechLanguage.kt` | Mapa pur etiqueta d'idioma ↔ `Locale`: normalitza (`ca_ES`, `CA-es`), construeix la llista de candidats amb l'idioma triat primer i digue si el motor ha satisfet la tria (`matches()`, compara només l'idioma base) |
+| `res/layout/activity_main.xml` | Barra d'aplicació (`Toolbar`), indicador d'estat, selector d'idioma, text rebut, camp «Text a llegir», botons, sliders de velocitat i to. L'arrel paga l'inset del sistema (`fitsSystemWindows`) perquè la barra no tapar la targeta d'estat |
+| `res/values/{strings,colors,themes}.xml`, `res/values-en/strings.xml`, `res/values-es/strings.xml`, `res/values-night/colors.xml` | Textos en català (per defecte), anglès i castellà; paleta; tema Material **NoActionBar** DayNight |
 | `res/drawable/*`, `res/mipmap-anydpi[-v26]/*` | Icona vectorial (adaptativa + `monochrome` + fallback API 24-25), punt d'estat, fons de targeta |
 | `app/src/test/…/SharedTextExtractorTest.kt` | 7 proves unitàries del nucli d'extracció |
 | `app/src/test/…/SpeechTextSplitterTest.kt` | 7 proves unitàries del nucli de segmentació (cap pèrdua de contingut, límit respectat, talls segurs) |
+| `app/src/test/…/SpeechLanguageTest.kt` | 10 proves unitàries del mapa idioma ↔ `Locale` (normalització, candidats, `matches()`) |
 | `.vscode/settings.json` | Importació Gradle, codificació UTF-8, exclusions de cerca, `ANDROID_HOME` al terminal |
 | `signing.properties.example` | Plantilla de signatura de producció |
 
@@ -90,8 +95,10 @@ motor; la UI no consulta mai `TextToSpeech` directament.
 2. Si l'activitat ja existeix (`singleTask`), arriba per `onNewIntent()`; si no, per `onCreate`.
 3. `SharedTextExtractor.extract(intent)` retorna el text net o `null`.
 4. `null` → es mostra la pista buida i un toast d'avís; **no** es llença cap excepció.
-5. Text vàlid → es mostra a «Text rebut per «Comparteix»» (previsualitat a 3.000 caràcters) i
-   es demana `speak()`.
+5. Text vàlid → es mostra a «Text rebut per «Comparteix»» (previsualitat a 3.000 caràcters),
+   **s'escriu també al camp «Text a llegir»** (mateix retall, sense l'el·lipsi, perquè no es
+   locucioni) i es demana `speak()`. Així l'usuari pot prémer *Llegeix* per tornar-lo a sentir
+   sense tornar a compartir.
 6. Si el motor encara **no ha respost** (`OnInitListener` sense executar), el text queda a
    `pendingText`; el callback d'inicialització el llegeix automàticament. **Aquest és el
    mecanisme que garanteix la lectura immediata sense esperar l'usuari.** Si el motor ja ha
@@ -115,10 +122,19 @@ motor; la UI no consulta mai `TextToSpeech` directament.
 
 ## 5. Selecció d'idioma (lògica real)
 
+Hi ha **dos idiomes diferents** i no s'han de confondre:
+
+| | Qui el tria | On es desa |
+|---|---|---|
+| Idioma de la **interfície** | Android, segons l'idioma configurat al sistema (`values/` = català per defecte, `values-en/`, `values-es/`) | Ara mateix no se'n desa cap: seria un segon origen de veritat |
+| Idioma de la **veu** | L'usuari, al selector «Idioma de lectura» (o *Automàtic*) | `SharedPreferences` (`share2speech.xml`, clau `language_tag`) |
+
 `TextToSpeechManager.resolveLocale()`:
 
-1. Llista de candidats, sense duplicats i en ordre:
+1. Llista de candidats, sense duplicats i en ordre: **l'idioma triat per l'usuari, si n'hi ha** →
    `ca-ES` → `es-ES` → `en-US` → idioma del dispositiu (`Resources.getSystem().configuration.locales[0]`) → `en`.
+   La llista la construeix `SpeechLanguage.candidates()`; el gestor la reconstrueix amb
+   `applyPreferredLanguage()`.
 2. Per a cada candidat es consulta `isLanguageAvailable()`:
    - `LANG_AVAILABLE`, `LANG_COUNTRY_AVAILABLE`, `LANG_COUNTRY_VAR_AVAILABLE` → acceptat.
    - `LANG_MISSING_DATA` → acceptat però l'estat passa a `MissingData` i es llença
@@ -132,6 +148,20 @@ motor; la UI no consulta mai `TextToSpeech` directament.
 > Motiu: alguns motors responen `LANG_AVAILABLE` per a `ca-ES` però només tenen veus `es-ES`,
 > i a la inversa. Comparar també l'idioma base evita anunciar «llest» amb un idioma que no
 > sonarà com s'espera.
+
+**Canviar l'idioma en calent** (`applyPreferredLanguage(tag)`):
+
+1. Desa la nova etiqueta a `preferredTag` i reconstrueix els candidats.
+2. Si el motor encara no ha respost (`engineDetectedFlag == null`), **no fa res més**: la tria
+   ja la farà servir l'inicialització en curs i `pendingText` es conserva (la lectura automàtica
+   del text compartit no es pot perdre per haver tocat un selector).
+3. Si el motor ja era operatiu, primer `stop()` (una locució no pot canviar de veu a mitja
+   frase) i després `resolveLocale()` + `applyLocaleResult()`, que publica l'estat nou.
+4. `MainActivity` rep l'idioma realment aplicat i, si no correspon a la tria
+   (`SpeechLanguage.matches()`), avisa amb un toast: el motor ha caigut al següent candidat.
+
+La persistència és responsabilitat de la UI (`SharedPreferences`), no del gestor: així el
+gestor continua sent construïble i provable sense context d'Android.
 
 ---
 
@@ -222,11 +252,20 @@ s'ha d'escoltar sempre.
 - `speak()` amb text buit retorna `false` i no llença.
 - Cap text vàlid pot perdre's: o es llegeix, o queda registrat el motiu pel qual no es pot.
 - Després de `shutdown()` l'objecte no es pot reutilitzar; cal crear-ne un de nou.
-- `SharedTextExtractor.extractFrom(action, text, title)` i `SpeechTextSplitter.split(text, limit)`
-  són **pures**: no poden tocar Android. Si s'amplien, s'han d'afegir proves als seus tests.
+- `SharedTextExtractor.extractFrom(action, text, title)`, `SpeechTextSplitter.split(text, limit)`
+  i `SpeechLanguage` són **pures**: no poden tocar Android. Si s'amplien, s'han d'afegir proves als seus tests.
 - `SpeechTextSplitter` no pot perdre ni duplicar caràcters: la unió dels fragments ha de
   contenir tot el text (només s'ometen espais als talls).
 - Cada `R.id` del layout té el seu camp a `MainActivity.bindViews()`.
+- `applyPreferredLanguage()` **mai** pot esborrar `pendingText` mentre el motor no ha respost:
+  canviar d'idioma no pot trencar la lectura automàtica d'un text compartit.
+- Amb l'opció *Automàtic* la cadena de prioritats ha de ser exactament
+  `ca-ES → es-ES → en-US → idioma del dispositiu → en`; el selector només afegeix un candidat
+  al davant, mai no elimina els de sempre.
+- Els tres fitxers `strings.xml` (`values`, `values-en`, `values-es`) han de tenir **exactament**
+  el mateix conjunt de claus; `lintDebug` ho vigila (`MissingTranslation`/`ExtraTranslation`).
+- La barra d'aplicació és un `Toolbar` del layout amb el tema `NoActionBar`: no s'ha de tornar a
+  una `ActionBar` d'AppCompat, perquè a Android 15 tornaria a quedar a sobre del contingut.
 
 ---
 
@@ -245,14 +284,14 @@ s'ha d'escoltar sempre.
 ./gradlew :app:assembleDebug :app:testDebugUnitTest :app:lintDebug :app:assembleRelease
 ```
 
-Estat conegut de la darrera verificació (4 de desembre de 2026, JDK 21, SDK 35):
+Estat conegut de la darrera verificació (v1.1.0, 4 de desembre de 2026, JDK 21, SDK 35):
 
 | Ordre | Resultat |
 |---|---|
 | `:app:assembleDebug` | **BUILD SUCCESSFUL** → `app/build/outputs/apk/debug/app-debug.apk` (~5,7 MB) |
-| `:app:testDebugUnitTest` | **14 proves, 0 fallades** (`SharedTextExtractorTest` 7 + `SpeechTextSplitterTest` 7) |
-| `:app:lintDebug` | **BUILD SUCCESSFUL**, 0 errors (16 avisos informatius: `GradleDependency`, `Typos`, `MonochromeLauncherIcon`…) |
-| `:app:assembleRelease` | **BUILD SUCCESSFUL** → `app-release-unsigned.apk` (~1,4 MB, R8 + shrink) |
+| `:app:testDebugUnitTest` | **24 proves, 0 fallades** (`SharedTextExtractorTest` 7 + `SpeechTextSplitterTest` 7 + `SpeechLanguageTest` 10) |
+| `:app:lintDebug` | **BUILD SUCCESSFUL**, 0 errors (avisos informatius: `GradleDependency`, `OldTargetApi`, `Typos`…) |
+| `:app:assembleRelease` | **BUILD SUCCESSFUL** → `app-release.apk` signat (~1,4 MB, R8 + shrink) |
 
 ### Verificació funcional real (emulator Pixel_7a, Android 15 / API 35)
 
@@ -272,9 +311,14 @@ contrastar amb el registre i l'estat de l'àudio. El text compartit es transmet 
 | Text buit / `Uri` | `Text rebut: contingut no vàlid (null)` + estat del motor conservat, sense crash |
 | Duplicats | Segona `Intent` idèntica als 2 s: `Intent duplicada dins la finestra de 3 s: s'omet la lectura` |
 | Rotació | `configChanges` actiu: mateix `pid`, cap `FATAL`, cap lectura extra |
+| Barra d'aplicació (v1.1.0) | Abocament de la jerarquia (`uiautomator dump`): `appBar` i `statusText` són nodes consecutius sense superposició; captura visual verificada a API 35 |
+| Selector d'idioma (v1.1.0) | Triant *Spanish* → `Motor de veu: llest (es-ES)`; *Catalan* → `(ca-ES)`; *English* → `(en-US)`; *Automatic* → `(ca-ES)`. Tot sense reiniciar l'activitat |
+| Persistència de la tria (v1.1.0) | `am force-stop` + reobertura: el selector continua a *Spanish* i l'etiqueta segueix dient `(es-ES)` |
+| Text compartit al camp (v1.1.0) | `manualInput` conté exactament el text compartit (`uiautomator`: mateix `text` a `sharedText` i a `manualInput`) |
+| UI multilingüe (v1.1.0) | Amb `cmd locale set-app-locales com.share2speech --locales ca-ES / es-ES / en-US` la interfície surt en català, castellà i anglès; amb l'idioma del sistema en anglès l'app renderitza `values-en` en lloc del català per defecte |
 
-Els 10 casos del pla manual segueixen sent la referència a la secció 9 del
-[`README.md`](README.md).
+Els 12 casos del pla manual segueixen sent la referència a la secció 9 del
+[`README.ca.md`](README.ca.md).
 
 ---
 

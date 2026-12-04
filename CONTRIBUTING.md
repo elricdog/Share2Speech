@@ -30,7 +30,7 @@ git checkout -b my-topic        # short, descriptive branch name
 Before opening a pull request, make sure:
 
 * [ ] `:app:assembleDebug` succeeds
-* [ ] `:app:testDebugUnitTest` succeeds (currently 14 tests)
+* [ ] `:app:testDebugUnitTest` succeeds (currently 24 tests)
 * [ ] `:app:lintDebug` has no errors
 * [ ] `:app:assembleRelease` succeeds (R8 + resource shrinking)
 * [ ] The 10 manual test cases still pass ([README.ca.md §9](README.ca.md#9-pla-de-proves-i-verificació))
@@ -56,9 +56,11 @@ looks (the full list, with details, is in [`AGENTS.md`](AGENTS.md) §2):
 
 ## Style
 
-* Kotlin, official conventions. **UI strings and code comments are in Catalan** (the app is
-  Catalan-first); files are UTF-8 **without BOM**.
-* UI text, colours and dimensions live in `res/values/*.xml`, never hardcoded.
+* Kotlin, official conventions. **Code comments are in Catalan** and so are the default UI
+  strings (the app is Catalan-first); files are UTF-8 **without BOM**.
+* UI text, colours and dimensions live in `res/values/*.xml`, never hardcoded. Every string you
+  add must also be translated in `res/values-en/strings.xml` and `res/values-es/strings.xml` —
+  the three files must keep exactly the same keys, or `lintDebug` fails with `MissingTranslation`.
 * All new TTS behaviour goes in [`tts/TextToSpeechManager.kt`](app/src/main/java/com/share2speech/tts/TextToSpeechManager.kt);
   `MainActivity` only wires view ↔ manager.
 * New pure logic goes in `util/` as an object/function testable on the JVM, **with tests**.

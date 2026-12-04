@@ -6,8 +6,35 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+_Nothing pending._
+
+## [1.1.0] - 2026-12-04
+
 ### Added
-- Catalan and English documentation set, install guides and this changelog.
+- **Reading language selector**: *Automatic* (the built-in priority order), Catalan, Spanish or
+  English. The choice is applied to the running engine immediately and stored in
+  `SharedPreferences`, so it is restored on every start. If the engine has no voice for the
+  chosen language, the next candidate is used and a toast reports which one was applied.
+- `util/SpeechLanguage`: pure mapping between the stored language tag and the `Locale` candidates
+  handed to the engine (normalises `ca_ES`, `CA-es`, `ca`; treats an invalid tag as *Automatic*),
+  plus `matches()` to tell whether the engine actually honoured the request.
+- **Trilingual interface**: Catalan (default, `values/`), Spanish (`values-es/`) and English
+  (`values-en/`). Android picks one from the system language — nothing to configure in the app.
+- Shared text is now also written into the *Text to read* field, so it can be replayed with the
+  **Read** button (after **Stop**, at another speed or in another language) without sharing again.
+- 10 more JVM unit tests (`SpeechLanguageTest`): 24 in total.
+
+### Changed
+- The section label "Prova-ho manualment" ("Try it manually") is now **"Text a llegir"**
+  (*Text to read*, `Texto a leer`), which is what the field actually holds now.
+- Screenshots in the READMEs were retaken on Android 15: the English README uses
+  `docs/screenshots/` and the Catalan one `docs/screenshots-ca/`, so each shows its own language.
+
+### Fixed
+- **The app bar covered the engine status card.** Android 15 forces edge-to-edge windows for apps
+  targeting SDK 35, and AppCompat's `ActionBar` was drawn over the first card. The theme is now
+  `NoActionBar` and the app bar is a `Toolbar` inside the layout, with the root view paying the
+  window inset through `android:fitsSystemWindows="true"` — correct on API 24 through API 35.
 
 ## [1.0.0] - 2026-12-04
 
