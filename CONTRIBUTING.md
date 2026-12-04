@@ -70,7 +70,7 @@ looks (the full list, with details, is in [`AGENTS.md`](AGENTS.md) §2):
 
 ## Reporting bugs
 
-Use the [bug report template](.github/ISSUE_TEMPLATE/bug_report.md) and include: device model,
+Use the [bug report template](.github/ISSUE_TEMPLATE/bug_report.yml) and include: device model,
 Android version, TTS engine and voice, exact steps, what you expected, what happened, and — if
 you can — `adb logcat -s MainActivity:V TtsManager:V`.
 

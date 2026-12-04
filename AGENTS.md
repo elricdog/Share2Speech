@@ -102,9 +102,16 @@ Aquests comportaments són la raó de ser de l'app. Si un canvi en trenca un, el
    .\gradlew.bat :app:testDebugUnitTest :app:lintDebug --console=plain
    ```
    (a Linux/macOS: `./gradlew ...`)
-6. **Actualitzar la documentació** al mateix canvi: `README.md` (instruccions o taula de
-   versions), `AI_PROJECT_CONTEXT.md` (arquitectura, decisions, fluxos) i, si canvia
-   l'abast, `REGENERATE_PROMPT.md`.
+6. **Actualitzar la documentació** al mateix canvi:
+   - `README.md` (anglès) **i** `README.ca.md` (català): instruccions, taula de versions,
+     decisions. Són la mateixa informació en dos idiomes: si en canvieu una, canvieu l'altra.
+   - `install.md` / `install.ca.md`: guia per a qui només vol instal·lar l'APK.
+   - `AI_PROJECT_CONTEXT.md` (arquitectura, decisions, fluxos) i, si canvia l'abast,
+     `REGENERATE_PROMPT.md`.
+   - `CHANGELOG.md`: afegiu una entrada a `Unreleased` en qualsevol canvis visible per a
+     l'usuari. En publicar una versió, moviu-la sota un encapçalament `## [x.y.z] - data`.
+   - Si canvien les versions compilades, actualitzeu la taula de verificació de
+     `AI_PROJECT_CONTEXT.md` §11.
 7. **Informar**: al final, llisteu els fitxers modificats, les ordres executades amb el seu
    resultat i qualsevol error o limitació pendent.
 

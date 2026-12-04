@@ -254,6 +254,36 @@ keytool -genkeypair -v -keystore keystore\share2speech-release.jks -keyalg RSA `
 The same four values can be supplied as environment variables (`STORE_FILE`,
 `STORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`), which is what CI should do.
 
+### 6.4 Publishing a release
+
+Releases are published from this repository (not from Google Play). To ship a version:
+
+1. Bump `versionCode` and `versionName` in [`app/build.gradle.kts`](app/build.gradle.kts) and add
+   an entry to [`CHANGELOG.md`](CHANGELOG.md).
+2. Commit, tag and push:
+
+   ```powershell
+   git tag -a v1.0.1 -m "Share2Speech v1.0.1"
+   git push origin v1.0.1
+   ```
+
+3. [`.github/workflows/release.yml`](.github/workflows/release.yml) builds the APK, computes its
+   SHA-256 and opens the GitHub Release with the APK attached.
+
+For the workflow to produce an **installable** APK it needs the signing key. In
+*Settings → Secrets and variables → Actions* add:
+
+| Secret | Value |
+|---|---|
+| `KEYSTORE_BASE64` | `base64 -w0 keystore/share2speech-release.jks` |
+| `KEYSTORE_PASSWORD` | keystore password |
+| `KEY_ALIAS` | `share2speech` |
+| `KEY_PASSWORD` | key password |
+
+Without them the workflow still runs but publishes an *unsigned* APK, which Android refuses to
+install. Keep the keystore itself out of git — `*.jks` and `signing.properties` are ignored, and
+losing the key means nobody can update an existing installation.
+
 ## 7. Installing on a device (ADB)
 
 1. *Settings → About phone* → tap **Build number** 7 times → *System → Developer options*.

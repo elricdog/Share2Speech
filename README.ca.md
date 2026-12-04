@@ -382,6 +382,36 @@ $bt = "$env:LOCALAPPDATA\Android\Sdk\build-tools\35.0.0"
 & "$bt\apksigner.bat" verify --print-certs .\app\build\outputs\apk\release\app-release.apk
 ```
 
+### 6.4 Publicar una versió
+
+Les versions es publiquen des d'aquest repositori (no des de Google Play):
+
+1. Pugeu `versionCode` i `versionName` a [`app/build.gradle.kts`](app/build.gradle.kts) i
+   afegiu una entrada a [`CHANGELOG.md`](CHANGELOG.md).
+2. Etiqueteu i envieu:
+
+   ```powershell
+   git tag -a v1.0.1 -m "Share2Speech v1.0.1"
+   git push origin v1.0.1
+   ```
+
+3. [`.github/workflows/release.yml`](.github/workflows/release.yml) compila l'APK, en calcula el
+   SHA-256 i obre la publicació de GitHub amb l'APK adjunt.
+
+Perquè el workflow generi un APK **instal·lable** cal la clau de signatura, a
+*Configuració → Secrets i variables → Actions*:
+
+| Secret | Valor |
+|---|---|
+| `KEYSTORE_BASE64` | `base64 -w0 keystore/share2speech-release.jks` |
+| `KEYSTORE_PASSWORD` | contrasenya del keystore |
+| `KEY_ALIAS` | `share2speech` |
+| `KEY_PASSWORD` | contrasenya de la clau |
+
+Sense aquests secrets el workflow s'executa igualment però publica un APK **sense signar**, que
+Android no instal·la. El keystore no s'ha de comitar mai (`*.jks` i `signing.properties` són al
+`.gitignore`) i perdre'l vol dir no poder actualitzar cap instal·lació existent.
+
 ---
 
 ## 7. Instal·lació manual amb depuració USB (ADB)
