@@ -1,0 +1,164 @@
+# REGENERATE_PROMPT.md — prompt de regeneració / actualització del projecte
+
+Copieu el bloc de sota al vostre model d'IA preferit (amb accés de lectura i escriptura al
+repositori) **des de l'arrel del projecte**. Serveix tant per regenerar el projecte complet
+com per actualitzar-lo parcialment.
+
+---
+
+## Prompt
+
+```text
+ACTUA COM: desenvolupador Android sènior, expert en Kotlin, Android SDK natiu, Gradle
+(Kotlin DSL), Android Manifest i el motor android.speech.tts.TextToSpeech.
+
+OBJECTIU: analitzar, mantenir i (si cal) regenerar el projecte Android "Share2Speech", que
+rep text mitjançant l'opció «Comparteix» (Intent ACTION_SEND, text/plain) i el llegeix en veu
+alta immediatament amb el motor natiu de síntesi de veu.
+
+CONTEXT QUE HAS DE PRESUPOSAR:
+- Codi en Kotlin, UI de vistes clàssiques (XML + findViewById), sense Compose.
+- minSdk 24, compileSdk/targetSdk 35, AGP 8.7.3, Gradle 8.9 (wrapper), Kotlin 2.0.21, JDK 17/21.
+- Cap permís declarat, cap connexió de xarxa, cap dependència de tercers de runtime.
+- Textos d'UI i comentaris en català; fitxers UTF-8 sense BOM.
+
+FASE 1 — ANÀLISI OBLIGATÒRIA ABANS DE MODIFICAR RES
+1. Llista tots els fitxers del repositori (inclosos ocults: .gitignore, .vscode/, gradle/).
+2. Llegeix SENCERS, en aquest ordre:
+   AGENTS.md, AI_PROJECT_CONTEXT.md, README.md, REGENERATE_PROMPT.md,
+   settings.gradle.kts, build.gradle.kts, gradle.properties, gradle/libs.versions.toml,
+   gradle/wrapper/gradle-wrapper.properties, app/build.gradle.kts,
+   app/src/main/AndroidManifest.xml, tots els .kt de app/src/main i app/src/test,
+   tots els .xml de app/src/main/res i app/proguard-rules.pro.
+3. Produceix un inventari: ruta → responsabilitat → dependències directes.
+4. Detecta i informa: fitxers duplicats o orfes, recursos no referenciats, R.id sense ús,
+   depends que no s'usen, versions incompatibles, codi mort, caràcters corruptos
+   (mojibake) i discrepàncies entre documentació i codi.
+5. NO escriguis encara cap fitxer.
+
+FASE 2 — ENTENDIMENT DE L'ARQUITECTURA
+6. Explica (curt) el flux: Intent ACTION_SEND → intent-filter → MainActivity →
+   SharedTextExtractor → TextToSpeechManager → SpeechTextSplitter (text llarg → fragments) →
+   TextToSpeech → callbacks al fil principal.
+7. Identifica els INVARIANTS que no es poden trencar:
+   a) lectura automàtica en rebre ACTION_SEND sense cap clic de l'usuari;
+   b) cua TextToSpeech.QUEUE_FLUSH a la primera locució de cada petició (mai no s'acumulen
+      lectures); els fragments d'un text llarg s'encadenen amb QUEUE_ADD i comparteixen
+      utteranceId — si se'n elimina la divisió, el motor respon ERROR_INVALID_REQUEST (-8);
+   b2) un text vàlid mai no es perd: si el motor encara no ha respost a la inicialització,
+      queda a pendingText i es llegeix des del callback;
+   c) cap lectura duplicada (singleTask + android:configChanges + finestra de deduplicació);
+   d) ordre d'idiomes ca-ES → es-ES → en-US → idioma del dispositiu → en, amb fallback per
+      idioma base usant getAvailableLanguages();
+   e) <queries> amb android.intent.action.TTS_SERVICE al manifest (Android 11+);
+   f) TextToSpeech.shutdown() només a onDestroy(), stop() a onStop(); cap callback després
+      de shutdown();
+   g) text nul, buit o Uri sense títol → cap lectura, cap crash, avís clar a la UI;
+   h) el text compartit mai no surt del dispositiu (no afegir xarxa, analítica ni tercers);
+   i) cap treball bloquejant al fil principal.
+
+FASE 3 — PLANIFICACIÓ DE CANVIS
+10. Proposa una llista de canvis mínims i ordenats. Per a cada canvi: fitxers afectats,
+    motiu, risc i com es verificarà.
+11. No afegeixis dependències noves llevat que sigui imprescindible; si n'afegeixes alguna,
+    declara-la a gradle/libs.versions.toml i justifica-ho. No reintrodueixis Compose, Hilt,
+    Room, Koin ni Coroutines sense raó escrita.
+12. No demanis cap permís nou sense justificació explícita.
+13. No eliminis funcionalitats existents «per neteja» sense confirmar que no són un invariant.
+
+FASE 4 — IMPLEMENTACIÓ
+14. Aplica els canvis amb edicions quirúrgiques sobre els fitxers existents. No reescriguis
+    sencers fitxers que ja funcionen; no reformatejos fitxers fora de l'abast.
+15. Manté la coherència: R.id del layout ↔ MainActivity.bindViews(); claus de strings.xml ↔
+    usos a codi i layouts; versions del catàleg ↔ build files ↔ documentació.
+16. Conserva la gestió d'errors: tot punt d'entrada del framework (OnInitListener,
+    UtteranceProgressListener, speak, setLanguage, isLanguageAvailable, getAvailableLanguages,
+    constructor TextToSpeech, extres de l'Intent) dins de try/catch amb registre.
+17. Si afegeixes lògica, fes-ho en funcions objectives i afegeix proves unitàries a
+    app/src/test (JUnit 4, sense Robolectric).
+
+FASE 5 — VERIFICACIÓ (obligatòria després de cada modificació rellevant)
+18. Compila i valida amb les ordres reals del projecte:
+    Windows (PowerShell):
+      .\gradlew.bat :app:assembleDebug --console=plain
+      .\gradlew.bat :app:testDebugUnitTest --console=plain
+      .\gradlew.bat :app:lintDebug --console=plain
+      .\gradlew.bat :app:assembleRelease --console=plain
+    Linux/macOS:
+      ./gradlew :app:assembleDebug --console=plain
+      ./gradlew :app:testDebugUnitTest --console=plain
+      ./gradlew :app:lintDebug --console=plain
+      ./gradlew :app:assembleRelease --console=plain
+19. Si una ordre falla, corregeix-i torna-la a executar. No marquis la tasca com a feta amb
+    la compilació o els tests en vermell.
+20. Comprova la compatibilitat de versions: AGP ↔ Gradle (mínim exigit per l'AGP),
+    Kotlin ↔ KGP, compileSdk ↔ llibreries AndroidX, Java/Kotlin jvmTarget,
+    minSdk ↔ APIs usades (p. ex. getLocales(), getAvailableLanguages(), speak amb Bundle).
+21. Verifica en dispositiu/emulator si tens ADB disponible, seguint el pla de proves de
+    README.md (secció 9), com a mínim: obertura directa, compartició amb text vàlid,
+    compartició buida, text llarg, aturada, absència de duplicats i selecció d'idioma.
+    Ordres útils:
+      adb devices
+      adb install -r -t app/build/outputs/apk/debug/app-debug.apk
+      adb shell am start -a android.intent.action.SEND -t text/plain \
+        --es android.intent.extra.TEXT "Prova" -n com.share2speech.debug/com.share2speech.MainActivity
+      adb logcat -s MainActivity:V TtsManager:V
+
+FASE 6 — DOCUMENTACIÓ
+22. Actualitza README.md (taula de versions, instruccions de compilació/signatura/ADB, pla de
+    proves, taula de decisions) si has canviat res que hi afecti.
+23. Actualitza AI_PROJECT_CONTEXT.md (components, fluxos, model d'estats, gestió d'errors,
+    decisions, estat de l'última verificació) i AGENTS.md si canvien les regles o invariants.
+24. Si has canviat l'abast del projecte, actualitza també aquest REGENERATE_PROMPT.md.
+
+FASE 7 — INFORME FINAL
+25. Llista exacta de fitxers creats, modificats i eliminats, amb una línia de motiu per fitxer.
+26. Ordres executades amb el resultat (BUILD SUCCESSFUL / fallides i com s'han resolt).
+27. Errors, avisos i limitacions pendents, amb el fitxer i la lína concrets.
+28. Pròxims passos recomanats (màxim 5), sense executar-los.
+
+RESTRICCIONS
+- No utilitzis pseudocodi ni deixis mètodes sense implementar. Tot el codi ha de ser real,
+  coherent i compatible amb la resta de fitxers.
+- No inventis API d'Android: comprova cada símbol contra l'SDK (per exemple,
+  `javap -classpath $ANDROID_HOME/platforms/android-35/android.jar android.speech.tts.TextToSpeech`).
+  Noms reals que s'usen aquí: setSpeechRate(), setPitch(), LANG_COUNTRY_VAR_AVAILABLE,
+  ERROR_SERVICE, TextToSpeech.Engine.KEY_PARAM_STREAM.
+- No comitis keystore, contrasenyes ni signing.properties.
+- Si una petició és ambigua, tries l'opció que preservi els invariants i ho documentes.
+- Si no pots compilar (falta JDK o Android SDK), digues-ho clarament i no afirmis que el
+  projecte compila.
+```
+
+---
+
+## Com fer-lo servir
+
+1. Obre el projecte a Visual Studio Code des de l'arrel (`code .`).
+2. Enganxa el prompt al xat de l'assistent i afegeix a sota la petició concreta, per exemple:
+
+   ```text
+   PETICIÓ CONCRETA: afegeix un selector per triar la veu concreta dins de l'idioma seleccionat
+   i desa l'elecció entre sessions sense afegir dependències noves.
+   ```
+
+3. Deixa que l'assistent completi les fases 1 i 2 abans d'acceptar cap canvi de codi.
+4. Si el model no pot executar ordres, executa-les tu (fase 5) i enganxa'n la sortida perquè
+   corregeixi els errors.
+
+## Variant curta (per a models amb poc context)
+
+```text
+Analitza Share2Speech (Kotlin, AGP 8.7.3, Gradle 8.9, Kotlin 2.0.21, compileSdk 35, minSdk 24).
+Llegeix primer AGENTS.md i AI_PROJECT_CONTEXT.md; després app/build.gradle.kts,
+AndroidManifest.xml, MainActivity.kt, tts/TextToSpeechManager.kt, util/SharedTextExtractor.kt
+i util/SpeechTextSplitter.kt.
+Preserva aquests invariants: lectura automàtica amb ACTION_SEND (encara que arribi abans que
+el motor estigui llest), QUEUE_FLUSH a la primera locució i QUEUE_ADD per als fragments d'un
+text llarg, cap lectura duplicada (singleTask + configChanges + deduplicació), ordre
+ca-ES→es-ES→en-US→dispositiu, <queries> TTS_SERVICE, shutdown() a onDestroy(). Sense permisos
+ni xarxa nous.
+Després de cada canvi: .\gradlew.bat :app:assembleDebug :app:testDebugUnitTest :app:lintDebug
+Actualitza README.md i AI_PROJECT_CONTEXT.md. Informa fitxers modificats i errors pendents.
+Petició: <ESCRIU-HI EL CANVI>
+```

@@ -1,0 +1,501 @@
+package com.share2speech.tts
+
+import android.content.ComponentCallbacks2
+import android.content.Context
+import android.content.res.Configuration
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
+import android.util.Log
+import com.share2speech.util.SpeechTextSplitter
+import java.util.Locale
+import java.util.concurrent.atomic.AtomicLong
+
+/**
+ * Gestió robusta del motor natiu [TextToSpeech].
+ *
+ * Decisions de disseny (veure també AI_PROJECT_CONTEXT.md):
+ *
+ *  1. **Context d'aplicació.** El motor es crea amb `context.applicationContext` per no
+ *     retenir l'`Activity` (fuita de memòria) i per poder sobreviure a reconstruccions
+ *     curtes si en el futur es decideix pujar el cicle de vida a un servei.
+ *
+ *  2. **Callback només al fil principal.** Tant la inicialització com el progrés de la
+ *     locució es reenvien sempre amb [Handler] al `Looper` principal, de manera que la UI
+ *     es pot actualitzar sense comprovacions de fil. Això evita bloquejar el fil principal
+ *     perquè mai no s'hi fa cap treball intensiu: només s'hi apliquen estats ja resolts.
+ *
+ *  3. **`alive` com a guardià del cicle de vida.** Tots els callbacks del framework
+ *     (`OnInitListener`, `UtteranceProgressListener`) consulten [alive]. Quan
+ *     [shutdown] es crida des de `onDestroy()`, qualsevol callback posterior del motor
+ *     queda ignorat i no toca views destruïdes.
+ *
+ *  4. **Cua `QUEUE_FLUSH`.** Cada nova locució descarta la cua anterior, de manera que
+ *     compartir text repetidament no acumula lectures pendents.
+ *
+ *  5. **Text pendent.** Si l'usuari (o una intenció ACTION_SEND) demana llegir abans que
+ *     el motor estigui llest, el text es desa a [pendingText] i es dispara automàticament
+ *     dins del callback d'inicialització: la lectura comença tan aviat com el motor està
+ *     preparat, sense interacció addicional.
+ *
+ *  6. **Avaluació de memòria.** Es registra un [ComponentCallbacks2] amb el context
+ *     d'aplicació per aturar la locució quan el sistema té pressió de memòria.
+ */
+class TextToSpeechManager(
+    context: Context,
+    /**
+     * Resol per on s'ha d'inicialitzar el motor. S'injecta (en lloc de llegir el
+     * `Configuration` d'una `Activity`) perquè el gestor no depengui de la UI.
+     */
+    private val localeResolver: () -> Locale = { Locale.getDefault() },
+    private val onStateChange: (EngineState) -> Unit = {}
+) {
+
+    /** Estat observable del motor, reflectit a la UI. */
+    sealed class EngineState {
+        object Initializing : EngineState()
+        /** @param appliedLocale idioma realment aplicat pel motor. */
+        data class Ready(val appliedLocale: Locale) : EngineState()
+        /** Motor present però sense dades d'idioma: cal descarregar-les des dels ajustos. */
+        data class MissingData(val tried: List<Locale>) : EngineState()
+        object NotInstalled : EngineState()
+        data class InitError(val code: Int) : EngineState()
+        object Shutdown : EngineState()
+    }
+
+    private val appContext: Context = context.applicationContext
+    private val mainHandler = Handler(Looper.getMainLooper())
+
+    private var tts: TextToSpeech? = null
+    private var initialized = false
+    private var shutdownCalled = false
+
+    /** El motor pot estar llest però sense dades d'idioma descarregades. */
+    private var engineUsable = false
+    private var pendingText: String? = null
+    private var appliedLocale: Locale? = null
+    private var engineDetectedFlag: Boolean? = null
+
+    private var speechRate: Float = DEFAULT_RATE
+    private var speechPitch: Float = DEFAULT_PITCH
+
+    /**
+     * Caràcters màxims per locució. El límit real depèn del motor i no és consultable amb
+     * l'SDK públic; per sobre, `speak()` falla amb `ERROR_INVALID_REQUEST`.
+     */
+    private val charsPerUtterance: Int = SpeechTextSplitter.DEFAULT_LIMIT
+
+    private val utteranceIdGenerator = AtomicLong(0)
+
+    /** Callbacks del framework: només s'apliquen si l'objecte segueix viu. */
+    private val alive: Boolean get() = !shutdownCalled
+
+    /**
+     * Idiomes candidats, en ordre de prioritat: català → castellà → anglès → idioma del
+     * dispositiu → anglès genèric. Els duplicats es descarten mantenint l'ordre.
+     */
+    private val candidateLocales: List<Locale> by lazy {
+        listOf(
+            Locale("ca", "ES"),
+            Locale("es", "ES"),
+            Locale("en", "US"),
+            localeResolver(),
+            Locale.ENGLISH
+        ).filter { it.language.isNotEmpty() }.distinctBy { it.toLanguageTag() }
+    }
+
+    /** S'emet només si el motor pot parlar (inicialitzat i amb dades d'idioma). */
+    val isReady: Boolean get() = alive && initialized && engineUsable
+
+    /**
+     * `null` mentre el sistema no hagi respost a la inicialització; `false` només quan el
+     * framework ha confirmat que no hi ha cap motor operatiu.
+     */
+    val engineDetected: Boolean? get() = engineDetectedFlag
+
+    val currentLocale: Locale? get() = appliedLocale
+
+    private val lowMemoryCallbacks = object : ComponentCallbacks2 {
+        override fun onConfigurationChanged(newConfig: Configuration) = Unit
+        override fun onLowMemory() = stop()
+        override fun onTrimMemory(level: Int) {
+            // Tots els nivells de TRIM_MEMORY_* de ComponentCallbacks2 estan deprecats a
+            // l'API 35, així que no els comparem: qualsevol pressió de memòria (o el fet
+            // de passar a segon pla) atura la locució, coherent amb MainActivity.onStop().
+            Log.d(TAG, "onTrimMemory($level): s'atura la locució")
+            stop()
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // Cicle de vida
+    // ------------------------------------------------------------------
+
+    /**
+     * Inicia la inicialització asíncrona del motor. És idempotent: cridar-la dues vegades
+     * no crea dos motors.
+     */
+    fun initialize() {
+        if (shutdownCalled || tts != null) return
+        appContext.registerComponentCallbacks(lowMemoryCallbacks)
+        try {
+            // El primer candidat s'usa per crear el motor; la cadena de fallback es
+            // resol dins del callback, on ja podem consultar isLanguageAvailable().
+            tts = TextToSpeech(appContext, initListener, candidateLocales.first().language)
+            publishState(EngineState.Initializing)
+        } catch (t: Throwable) {
+            // Sense <queries TTS_SERVICE>, sense espai d'emmagatzematge o amb el servei
+            // deshabilitat per política, el constructor pot llançar.
+            Log.e(TAG, "No s'ha pogut crear la instància de TextToSpeech", t)
+            engineUsable = false
+            engineDetectedFlag = false
+            publishState(EngineState.NotInstalled)
+        }
+    }
+
+    /**
+     * Allibera tots els recursos. Després d'aquesta crida l'objecte no es pot reutilitzar
+     * (cal crear-ne un de nou), igual que un `MediaPlayer` després de `release()`.
+     */
+    fun shutdown() {
+        if (shutdownCalled) return
+        shutdownCalled = true
+        pendingText = null
+        try {
+            appContext.unregisterComponentCallbacks(lowMemoryCallbacks)
+        } catch (t: Throwable) {
+            Log.w(TAG, "No s'ha pogut desregistrar el callback de memòria", t)
+        }
+        val engine = tts
+        tts = null
+        initialized = false
+        engineUsable = false
+        mainHandler.removeCallbacksAndMessages(null)
+        try {
+            engine?.stop()
+            engine?.shutdown()
+        } catch (t: Throwable) {
+            Log.w(TAG, "Error en alliberar TextToSpeech", t)
+        }
+        // S'emet directament (publishState ja no és vàlid perquè l'objecte és "mort").
+        mainHandler.post { onStateChange(EngineState.Shutdown) }
+    }
+
+    // ------------------------------------------------------------------
+    // Inicialització
+    // ------------------------------------------------------------------
+
+    private val initListener = TextToSpeech.OnInitListener { status ->
+        if (!alive) return@OnInitListener // Activity destruïda durant l'arrencada
+        mainHandler.post {
+            if (!alive) return@post
+            if (status != TextToSpeech.SUCCESS) {
+                Log.e(TAG, "TextToSpeech.OnInitListener => ERROR ($status)")
+                engineUsable = false
+                engineDetectedFlag = status != TextToSpeech.ERROR_SERVICE
+                pendingText = null
+                publishState(
+                    // ERROR_SERVICE = cap motor accessible (o invisible per package
+                    // visibility); ERROR_NOT_INSTALLED_YET = motor sense dades.
+                    if (status == TextToSpeech.ERROR_SERVICE) {
+                        EngineState.NotInstalled
+                    } else {
+                        EngineState.InitError(status)
+                    }
+                )
+                return@post
+            }
+
+            val result = resolveLocale()
+            val locale = result.locale
+            when {
+                locale == null -> {
+                    engineUsable = false
+                    engineDetectedFlag = true
+                    // Res a llegir més tard: sense idioma no hi ha locució possible.
+                    pendingText = null
+                    Log.e(TAG, "Cap idioma acceptable (status=${result.status}) per a $candidateLocales")
+                    publishState(EngineState.MissingData(candidateLocales))
+                    return@post
+                }
+
+                result.status == TextToSpeech.LANG_MISSING_DATA -> {
+                    // Idioma triat però sense paquets de veu: cal descarregar-los.
+                    engineUsable = false
+                    engineDetectedFlag = true
+                    appliedLocale = locale
+                    pendingText = null
+                    requestVoiceDataDownload(locale)
+                    publishState(EngineState.MissingData(listOf(locale)))
+                    return@post
+                }
+
+                else -> {
+                    initialized = true
+                    engineUsable = true
+                    engineDetectedFlag = true
+                    appliedLocale = locale
+                    applySpeechParams()
+                    installProgressListener()
+                    publishState(EngineState.Ready(locale))
+                    // La lectura comença tan aviat com el motor està preparat.
+                    pendingText?.let { text ->
+                        pendingText = null
+                        speak(text)
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * Recorre [candidateLocales] i retorna el primer idioma acceptat pel motor.
+     *
+     * Cal anar més enllà de `isLanguageAvailable()` perquè alguns motors responen
+     * `LANG_AVAILABLE` per a `ca-ES` però només ofereixen veus `es-ES`; per això es
+     * compara també l'idioma base (`language`) de les veus reals disponibles
+     * ([TextToSpeech.getAvailableLanguages]), i s'accepta un fallback del mateix idioma
+     * amb un altre país (p. ex. `ca` amb qualsevol regió).
+     */
+    private fun resolveLocale(): LocaleResult {
+        val engine = tts ?: return LocaleResult(null, TextToSpeech.ERROR)
+        val available: Set<Locale> = try {
+            engine.availableLanguages ?: emptySet()
+        } catch (t: Throwable) {
+            Log.w(TAG, "getAvailableLanguages() no disponible", t)
+            emptySet()
+        }
+
+        for (candidate in candidateLocales) {
+            val status = try {
+                engine.isLanguageAvailable(candidate)
+            } catch (t: Throwable) {
+                Log.w(TAG, "isLanguageAvailable($candidate) ha fallat", t)
+                TextToSpeech.LANG_NOT_SUPPORTED
+            }
+
+            val accepted = when (status) {
+                TextToSpeech.LANG_AVAILABLE,
+                TextToSpeech.LANG_COUNTRY_AVAILABLE,
+                TextToSpeech.LANG_COUNTRY_VAR_AVAILABLE -> true
+
+                TextToSpeech.LANG_MISSING_DATA -> true // es notificarà i es descarregarà
+
+                else -> {
+                    // El motor no accepta el candidat exacte, però sí una veu del mateix
+                    // idioma base: fem servir aquesta veu (exigència "idioma segons la
+                    // configuració disponible del dispositiu").
+                    val fallback = available.firstOrNull {
+                        it.language.equals(candidate.language, ignoreCase = true)
+                    }
+                    if (fallback != null) {
+                        val applied = trySetLocale(fallback)
+                        applied >= TextToSpeech.LANG_AVAILABLE
+                    } else {
+                        false
+                    }
+                }
+            }
+
+            if (accepted) {
+                val applied = trySetLocale(candidate)
+                if (applied >= TextToSpeech.LANG_AVAILABLE ||
+                    applied == TextToSpeech.LANG_MISSING_DATA
+                ) {
+                    return LocaleResult(candidate, applied)
+                }
+            }
+        }
+        return LocaleResult(null, TextToSpeech.LANG_NOT_SUPPORTED)
+    }
+
+    private fun trySetLocale(locale: Locale): Int = try {
+        tts?.setLanguage(locale) ?: TextToSpeech.ERROR
+    } catch (t: Throwable) {
+        Log.w(TAG, "setLanguage($locale) ha fallat", t)
+        TextToSpeech.ERROR
+    }
+
+    private fun requestVoiceDataDownload(locale: Locale) {
+        try {
+            appContext.startActivity(
+                android.content.Intent(TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA)
+                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+        } catch (t: Throwable) {
+            // Alguns motors no gestionen aquesta acció: ho registrem però no fem fallar l'app.
+            Log.w(TAG, "ACTION_INSTALL_TTS_DATA no atès per a $locale", t)
+        }
+    }
+
+    private fun installProgressListener() {
+        tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+            override fun onStart(utteranceId: String?) = Unit
+
+            override fun onDone(utteranceId: String?) {
+                if (alive) mainHandler.post { if (alive) onStateChange(currentUiState()) }
+            }
+
+            @Deprecated("Implementat per compatibilitat amb motors antics")
+            override fun onError(utteranceId: String?) {
+                if (alive) mainHandler.post { if (alive) onStateChange(currentUiState()) }
+            }
+
+            override fun onError(utteranceId: String?, errorCode: Int) {
+                Log.e(TAG, "Error de síntesi ($errorCode) en $utteranceId")
+                if (alive) mainHandler.post { if (alive) onStateChange(currentUiState()) }
+            }
+        })
+    }
+
+    // ------------------------------------------------------------------
+    // Paràmetres de veu
+    // ------------------------------------------------------------------
+
+    /** Velocitat de lectura (1.0 = normal). Rang recomanat: 0.5 – 2.0. */
+    fun setSpeechRate(rate: Float) {
+        speechRate = rate.coerceIn(MIN_RATE, MAX_RATE)
+        if (isReady) applySpeechParams()
+    }
+
+    /** To de la veu (1.0 = normal). Rang: 0.0 – 2.0. */
+    fun setSpeechPitch(pitch: Float) {
+        speechPitch = pitch.coerceIn(MIN_PITCH, MAX_PITCH)
+        if (isReady) applySpeechParams()
+    }
+
+    fun currentSpeechRate(): Float = speechRate
+
+    fun currentSpeechPitch(): Float = speechPitch
+
+    private fun applySpeechParams() {
+        try {
+            tts?.setSpeechRate(speechRate)
+            tts?.setPitch(speechPitch)
+        } catch (t: Throwable) {
+            Log.w(TAG, "No s'han pogut aplicar velocitat/to", t)
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // Locució
+    // ------------------------------------------------------------------
+
+    /**
+     * Demana al motor que llegeixi [text].
+     *
+     * - Si el text és nul o buit, no fa res i retorna `false`.
+     * - Si el motor encara s'està inicialitzant, el text queda en cua i es llegirà
+     *   automàticament quan estigui llest (retorna `true`).
+     * - Utilitza [TextToSpeech.QUEUE_FLUSH] per descartar qualsevol locució anterior; si el
+     *   text sobrepassa [charsPerUtterance], la primera part fa `QUEUE_FLUSH` i la resta
+     *   s'encadenen amb [TextToSpeech.QUEUE_ADD] (manté l'ordre i no acumula peticions
+     *   antigues).
+     *
+     * @return `true` si la petició s'ha acceptat (immmediatament o en cua).
+     */
+    fun speak(text: String?): Boolean {
+        val clean = text?.trim()
+        if (clean.isNullOrEmpty()) return false
+
+        if (!alive) return false
+
+        val engine = tts ?: run {
+            Log.w(TAG, "speak() abans de initialize()")
+            return false
+        }
+
+        if (!isReady) {
+            // Cas normal: la compartició arriba abans que el framework hagi respost a la
+            // inicialització (engineDetectedFlag == null). El text S'ENCOLA perquè es llegeixi
+            // tot just el motor quedi llest: és la invariant de lectura automàtica.
+            if (engineDetectedFlag == null) {
+                pendingText = clean
+                Log.d(TAG, "Motor en inicialització: ${clean.length} caràcters en cua")
+                return true
+            }
+            // El motor ja s'ha identificat i no pot parlar (absent o sense dades d'idioma):
+            // encolar no serviria de res i amagaria l'avís a l'usuari.
+            Log.w(TAG, "Motor no operatiu: ${clean.length} caràcters descartats")
+            return false
+        }
+
+        return try {
+            engine.stop() // redundant amb QUEUE_FLUSH, però garanteix silenci immediat
+            val params = Bundle().apply {
+                // El motor gestiona l'ús de l'àudio; no demanem AudioFocus perquè la
+                // síntesi es degrada correctament quan hi ha música en curs.
+                putInt(
+                    TextToSpeech.Engine.KEY_PARAM_STREAM,
+                    android.media.AudioManager.STREAM_MUSIC
+                )
+            }
+            val utteranceId = "s2s-${utteranceIdGenerator.incrementAndGet()}"
+
+            // Els motors rebutgen entrades per sobre del seu límit (ERROR_INVALID_REQUEST),
+            // així que un text llarg es divideix en locucions encadenades.
+            val parts = SpeechTextSplitter.split(clean, charsPerUtterance)
+            var accepted = true
+            parts.forEachIndexed { index, part ->
+                val mode = if (index == 0) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD
+                val result = engine.speak(part, mode, params, utteranceId)
+                if (result != TextToSpeech.SUCCESS) {
+                    Log.e(TAG, "speak() part ${index + 1}/${parts.size} => $result")
+                    if (index == 0) accepted = false
+                }
+            }
+            if (parts.size > 1) {
+                Log.d(TAG, "Text de ${clean.length} caràcters dividit en ${parts.size} locucions")
+            }
+            accepted
+        } catch (t: Throwable) {
+            Log.e(TAG, "Excepció en parlar", t)
+            false
+        }
+    }
+
+    /** Atura la locució actual i buida la cua. */
+    fun stop() {
+        pendingText = null
+        try {
+            tts?.stop()
+        } catch (t: Throwable) {
+            Log.w(TAG, "Error en aturar", t)
+        }
+    }
+
+    val isSpeaking: Boolean
+        get() = try {
+            tts?.isSpeaking == true
+        } catch (t: Throwable) {
+            false
+        }
+
+    // ------------------------------------------------------------------
+    // Utilitats
+    // ------------------------------------------------------------------
+
+    private fun currentUiState(): EngineState =
+        appliedLocale?.let { EngineState.Ready(it) } ?: EngineState.Initializing
+
+    private fun publishState(state: EngineState) {
+        if (!alive) return
+        mainHandler.post { if (alive) onStateChange(state) }
+    }
+
+    private data class LocaleResult(val locale: Locale?, val status: Int)
+
+    companion object {
+        private const val TAG = "TtsManager"
+
+        const val DEFAULT_RATE = 1.0f
+        const val DEFAULT_PITCH = 1.0f
+
+        const val MIN_RATE = 0.5f
+        const val MAX_RATE = 2.0f
+        const val MIN_PITCH = 0.0f
+        const val MAX_PITCH = 2.0f
+    }
+}

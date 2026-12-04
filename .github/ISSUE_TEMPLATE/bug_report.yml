@@ -1,0 +1,115 @@
+name: 🐞 Bug report
+description: Something does not work as expected
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! Voice behaviour depends a lot on the device and the TTS engine, so
+        please fill in as much as you can.
+
+  - type: textarea
+    id: describe
+    attributes:
+      label: What happened?
+      description: Clear and concise. What did you expect instead?
+      placeholder: |
+        I shared a paragraph from Chrome. The app opened but nothing was read, even though the
+        status card said "Motor de veu: llest (ca-ES)".
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: The shortest path you have found.
+      placeholder: |
+        1. Open Chrome, select a paragraph
+        2. Share → Share2Speech
+        3. Nothing is read
+    validations:
+      required: true
+
+  - type: dropdown
+    id: outcome
+    attributes:
+      label: What does the status card say?
+      description: The coloured dot and label at the top of the app.
+      options:
+        - "Motor de veu: iniciant…"
+        - "Motor de veu: llest (…)"
+        - "Motor de veu: sense dades d'idioma"
+        - "Motor de veu: no n'hi ha cap instal·lat"
+        - "Motor de veu: error d'inicialització (codi)"
+        - "It crashes / closes"
+        - "Other / not sure"
+    validations:
+      required: true
+
+  - type: input
+    id: device
+    attributes:
+      label: Device model
+      placeholder: Pixel 7a, Samsung Galaxy S22, Xiaomi Redmi Note 12…
+    validations:
+      required: true
+
+  - type: input
+    id: android
+    attributes:
+      label: Android version
+      placeholder: "Android 14 (API 34)"
+    validations:
+      required: true
+
+  - type: input
+    id: engine
+    attributes:
+      label: TTS engine and voice
+      description: >
+        System settings → Languages → Text-to-speech output. Include the engine (Google,
+        Samsung…) and the installed voices. "No Google services" devices are especially useful.
+      placeholder: Google Text-to-speech 2024-09, voices ca-ES + es-ES
+    validations:
+      required: true
+
+  - type: input
+    id: app
+    attributes:
+      label: Share2Speech version
+      description: "Settings → Apps → Share2Speech, or the release you downloaded."
+      placeholder: "1.0.0"
+    validations:
+      required: true
+
+  - type: textarea
+    id: sharing
+    attributes:
+      label: Which app shared the text?
+      placeholder: Chrome, Telegram, Google Keep, a PDF reader…
+      value: |
+        App:
+        Text length (approx.):
+        Shared as plain text or as a link/card?:
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logcat (if you can)
+      description: >
+        With the phone connected: `adb logcat -s MainActivity:V TtsManager:V`. Paste the lines
+        from the moment you share.
+      render: text
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before submitting
+      options:
+        - label: I read the troubleshooting section of the README / install guide
+          required: true
+        - label: I searched existing issues and this has not been reported
+          required: true
+        - label: I installed the APK from this repository (not a modified copy)
+          required: true

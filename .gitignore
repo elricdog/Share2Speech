@@ -1,0 +1,20 @@
+# Gradle
+.gradle/
+build/
+app/build/
+local.properties
+
+# IDE
+.idea/
+*.iml
+.kotlin/
+captures/
+
+# Signatura (MAI comitar el keystore real ni les credencials)
+*.jks
+*.keystore
+signing.properties
+
+# SO / brossa
+.DS_Store
+Thumbs.db

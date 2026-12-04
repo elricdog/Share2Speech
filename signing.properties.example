@@ -1,0 +1,15 @@
+# Exemple de configuració de signatura de producció.
+# Copieu aquest fitxer a "signing.properties" (a la carpeta del projecte) i
+# ompliu les dades. NO comiteu mai el keystore ni les contrasenyes.
+#
+#   keytool -genkeypair -v -keystore share2speech.jks -keyalg RSA \
+#           -keysize 2048 -validity 10000 -alias share2speech
+#
+# Les mateixes claus es poden proporcionar com a variables d'entorn
+# (STORE_FILE, STORE_PASSWORD, KEY_ALIAS, KEY_PASSWORD), cosa recomanable
+# en integració contínua.
+
+STORE_FILE=share2speech.jks
+STORE_PASSWORD=canvia-aquesta-contrasenya
+KEY_ALIAS=share2speech
+KEY_PASSWORD=canvia-aquesta-contrasenya

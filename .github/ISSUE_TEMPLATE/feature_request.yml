@@ -1,0 +1,67 @@
+name: ✨ Feature request
+description: Suggest an idea for the app
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Share2Speech is intentionally tiny: **no permissions, no network, no extra frameworks**.
+        Proposals that would break that are usually declined — but tell us the *problem* you have
+        and we can think together about a local-only way to solve it.
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem would this solve?
+      description: The situation, not the solution. A short story works better than a spec.
+      placeholder: |
+        I cook with my hands dirty and I want to hear a recipe I shared from the browser, but the
+        reading stops as soon as the screen turns off.
+    validations:
+      required: true
+
+  - type: textarea
+    id: solution
+    attributes:
+      label: How would you like it to work?
+      description: Screenshots or sketches welcome.
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives you considered
+      description: Other apps, workarounds, or ways to do it without new permissions.
+
+  - type: dropdown
+    id: scope
+    attributes:
+      label: Does it need anything new?
+      description: Honest guess — it helps prioritise.
+      options:
+        - "No: it can be done with what the app already has"
+        - "It would need a permission"
+        - "It would need network access"
+        - "It would need a new dependency"
+        - "Not sure"
+    validations:
+      required: true
+
+  - type: textarea
+    id: context
+    attributes:
+      label: Device and TTS engine
+      placeholder: Pixel 7a, Android 15, Google Text-to-speech with ca-ES voice
+      value: |
+        Device:
+        Android version:
+        TTS engine:
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before submitting
+      options:
+        - label: I searched existing issues and this has not been suggested
+          required: true

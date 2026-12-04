@@ -1,0 +1,18 @@
+# Normes de finals de línia: el codi font és LF; els .bat de Windows, CRLF.
+* text=auto eol=lf
+
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# L'envolució de Gradle i els binaris no s'han de normalitzar mai.
+gradle/wrapper/gradle-wrapper.jar binary
+*.jar binary
+*.png binary
+*.webp binary
+*.jks binary
+*.keystore binary
+*.apk binary
+
+# Llenguatges per a "linguist" a GitHub
+*.kt linguist-language=Kotlin
+*.xml linguist-detectable=false

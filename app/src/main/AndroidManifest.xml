@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!--
+        Android 11 (API 30) introduueix el "package visibility". Sense aquest <queries>,
+        el sistema TextToSpeech no pot veure (ni per tant vincular-se a) els motors de
+        síntesi instal·lats i la inicialització fallaria amb TextToSpeech.ERROR_SERVICE.
+        NO afegim el permís QUERY_ALL_PACKAGES: només necessitem veure els motors TTS.
+    -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+    </queries>
+
+    <!--
+        Cap permís declarat a propòsit:
+        - TextToSpeech no requereix cap permís (s'executa dins del procés del motor).
+        - No accedim a emmagatzematge, contactes, xarxa ni micròfon.
+        - El text compartit mai no surt del dispositiu.
+    -->
+
+    <application
+        android:allowBackup="true"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.Share2Speech">
+
+        <activity
+            android:name=".MainActivity"
+            android:configChanges="orientation|screenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|density|smallestScreenSize"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:windowSoftInputMode="adjustResize">
+
+            <!-- Obertura normal de l'aplicació -->
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+
+            <!-- Destinació de "Comparteix" per a text pla -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity>
+    </application>
+
+</manifest>

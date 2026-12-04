@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- El color es fixa en codi amb setBackgroundTintList segons l'estat del motor. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="oval">
+    <solid android:color="@color/status_pending" />
+    <size
+        android:width="14dp"
+        android:height="14dp" />
+</shape>

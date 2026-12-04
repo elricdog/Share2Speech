@@ -1,0 +1,14 @@
+blank_issues_enabled: true
+contact_links:
+  - name: 💛 Support the project
+    url: https://paypal.me/elricdog
+    about: Share2Speech is free and always will be. Donations keep it maintained.
+  - name: 📥 Install guide (English)
+    url: https://github.com/elricdog/Share2Speech/blob/main/install.md
+    about: Download and install the APK on any Android 7.0+ device.
+  - name: 📥 Guia d'instal·lació (Català)
+    url: https://github.com/elricdog/Share2Speech/blob/main/install.ca.md
+    about: Descarrega i instal·la l'APK en qualsevol dispositiu Android 7.0+.
+  - name: 🔐 Report a security issue
+    url: https://github.com/elricdog/Share2Speech/security/advisories/new
+    about: Please use private vulnerability reporting, not a public issue.

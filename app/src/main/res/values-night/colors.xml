@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Ajustos cromàtics per al mode fosc (el tema ja és DayNight). -->
+    <color name="card_stroke">#FF5F5F5F</color>
+    <color name="status_ok">#FF66BB6A</color>
+    <color name="status_pending">#FFFFD54F</color>
+    <color name="status_error">#FFEF5350</color>
+</resources>
