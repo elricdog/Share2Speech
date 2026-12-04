@@ -82,12 +82,12 @@ jobs:
           unsigned="app/build/outputs/apk/release/app-release-unsigned.apk"
           mkdir -p dist
           if [ -f "$signed" ]; then
-            cp "$signed" dist/share2speech-${GITHUB_REF_NAME}.apk
-            echo "file=dist/share2speech-${GITHUB_REF_NAME}.apk" >> "$GITHUB_OUTPUT"
+            cp "$signed" "dist/Share2Speech-${GITHUB_REF_NAME}.apk"
+            echo "file=dist/Share2Speech-${GITHUB_REF_NAME}.apk" >> "$GITHUB_OUTPUT"
             echo "signed=true" >> "$GITHUB_OUTPUT"
           else
-            cp "$unsigned" dist/share2speech-${GITHUB_REF_NAME}-unsigned.apk
-            echo "file=dist/share2speech-${GITHUB_REF_NAME}-unsigned.apk" >> "$GITHUB_OUTPUT"
+            cp "$unsigned" "dist/Share2Speech-${GITHUB_REF_NAME}-unsigned.apk"
+            echo "file=dist/Share2Speech-${GITHUB_REF_NAME}-unsigned.apk" >> "$GITHUB_OUTPUT"
             echo "signed=false" >> "$GITHUB_OUTPUT"
           fi
 
