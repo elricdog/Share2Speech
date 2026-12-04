@@ -7,7 +7,9 @@
 
 <p align="center">
   <a href="https://github.com/elricdog/Share2Speech/releases"><img src="https://img.shields.io/github/v/release/elricdog/Share2Speech?label=versi%C3%B3&color=00695C" alt="Última versió"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge%C3%B3-Apache%202.0-blue.svg" alt="Llicència"></a>
+  <a href="https://github.com/elricdog/Share2Speech/releases"><img src="https://img.shields.io/github/downloads/elricdog/Share2Speech/total?label=descarregues&color=FF8F00" alt="Descàrregues"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/llic%C3%A8ncia-Apache%202.0-blue.svg" alt="Llicència"></a>
+  <a href="https://github.com/elricdog/Share2Speech/actions/workflows/android.yml"><img src="https://img.shields.io/github/actions/workflow/status/elricdog/Share2Speech/android.yml?label=compilaci%C3%B3" alt="Compilació"></a>
   <img src="https://img.shields.io/badge/permisos-0-red" alt="Zero permisos">
 </p>
 
@@ -43,6 +45,24 @@ interacció addicional, amb el motor natiu `android.speech.tts.TextToSpeech`.
 - Paquet: `com.share2speech` (les muntatges de depuració: `com.share2speech.debug`)
 - Idioma de la UI: català, amb prioritat de veu **ca-ES → es-ES → en-US → idioma del dispositiu**
 - Cap permís declarat i cap connexió de xarxa: el text compartit **mai no surt del dispositiu**
+
+📥 Per instal·lar l'aplicació al telèfon, sense compilar: **[install.ca.md](install.ca.md)**.
+
+## Captures de pantalla
+
+| **Motor llest** — la targeta d'estat es posa verda quan hi ha una veu disponible. | **Destinació de Compartir** — Share2Speech apareix al menú Compartir del sistema per a text pla. |
+|---|---|
+| <img src="docs/screenshots/01-engine-ready.png" width="200" alt="Pantalla principal, motor llest"> | <img src="docs/screenshots/02-share-sheet.png" width="200" alt="Menú Compartir del sistema"> |
+
+| **Lectura automàtica** — el text compartit apareix a la targeta i comença a llegir-se tot sol. | **Text llarg** — un text de 2.400 caràcters es divideix en locucions i se llegeix sencer. |
+|---|---|
+| <img src="docs/screenshots/03-auto-read.png" width="200" alt="Lectura d'un text compartit"> | <img src="docs/screenshots/04-long-text.png" width="200" alt="Text llarg llegit"> |
+
+| **Mode manual i controls** — escriviu text i ajusteu **velocitat** i **to**, i premeu *LLEGEIX*. | **Sense motor, sense fallada** — amb el motor TTS desactivat l'app mostra un error clar i continua usable. |
+|---|---|
+| <img src="docs/screenshots/05-manual-and-controls.png" width="200" alt="Camp manual i controls de velocitat i to"> | <img src="docs/screenshots/06-engine-unavailable.png" width="200" alt="Estat sense motor de veu"> |
+
+*(Captures fetes a un emulator Pixel 7a, Android 15.)*
 
 ---
 
