@@ -1,4 +1,8 @@
-# Share2Speech
+<p align="center">
+  <img src="docs/images/banner.png" alt="Share2Speech" width="860" />
+</p>
+
+<h1 align="center">Share2Speech</h1>
 
 <p align="center">
   <a href="README.md"><b>English</b></a> · <b>Català</b><br/>
