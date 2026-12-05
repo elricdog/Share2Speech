@@ -105,6 +105,10 @@ maintained. Thank you 🙏
 |---|---|
 | <img src="docs/screenshots/05-language-picker.png" width="200" alt="Reading language selector"> | <img src="docs/screenshots/06-engine-unavailable.png" width="200" alt="Engine unavailable state"> |
 
+| **Voice → text** — the second tab transcribes audio entirely on-device with Vosk: share an audio file or dictate with the microphone; the transcript can be copied, shared or read aloud. | **Voice picker** — choose any voice the TTS engine offers; the choice is remembered across restarts. |
+|---|---|
+| <img src="docs/screenshots/07-stt-pane.png" width="200" alt="Voice to text tab"> | <img src="docs/screenshots/08-voice-picker.png" width="200" alt="Voice picker"> |
+
 *(Screenshots taken on a Pixel 7a emulator, Android 15, with the system language set to English.
 The [Catalan README](README.ca.md) shows the very same screens in Catalan.)*
 

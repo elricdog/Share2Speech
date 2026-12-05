@@ -93,6 +93,10 @@ interacció addicional, amb el motor natiu `android.speech.tts.TextToSpeech`.
 |---|---|
 | <img src="docs/screenshots-ca/05-language-picker.png" width="200" alt="Selector de l'idioma de lectura"> | <img src="docs/screenshots-ca/06-engine-unavailable.png" width="200" alt="Estat sense motor de veu"> |
 
+| **Veu → text** — la segona pestanya transcriu àudio 100% al dispositiu amb Vosk: comparteix un fitxer d'àudio o dicta amb el micròfon; el text es pot copiar, compartir o llegir en veu alta. | **Selector de veu** — tria qualsevol veu que ofereixi el motor TTS; la tria es recorda en reiniciar. |
+|---|---|
+| <img src="docs/screenshots-ca/07-stt-pane.png" width="200" alt="Pestanya veu a text"> | <img src="docs/screenshots-ca/08-voice-picker.png" width="200" alt="Selector de veu"> |
+
 *(Captures fetes a un emulator Pixel 7a amb Android 15. La versió anglesa del README fa servir les
 mateixes pantalles en anglès, a [`docs/screenshots/`](docs/screenshots/).)*
 
