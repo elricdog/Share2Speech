@@ -73,7 +73,7 @@ Aquests comportaments són la raó de ser de l'app. Si un canvi en trenca un, el
     compartir-lo de nou.
 11. **Interfície en tres idiomes, sincronitzades**: `res/values/strings.xml` (català, per
     defecte), `res/values-en/` i `res/values-es/` han de contenir **exactament** les mateixes
-    claus — **73 cadascuna a la v2.0.0**. Si afegiu o canvieu una cadena d'un fitxer, canvieu
+    claus — **74 cadascuna a la v2.0.1**. Si afegiu o canvieu una cadena d'un fitxer, canvieu
     les tres, i cap cadena nova es declara dins `.kt` o dels layouts. `lintDebug` ho vigila
     (`MissingTranslation`/`ExtraTranslation`).
 12. **Barra d'aplicació dins del layout**: el tema és `NoActionBar` i la barra és un `Toolbar`
@@ -163,14 +163,15 @@ Aquests comportaments són la raó de ser de l'app. Si un canvi en trenca un, el
 
 ## 6. Proves
 
-- Proves unitàries existents (JUnit 4 pla, sense Robolectric), **33 en total**:
+- Proves unitàries existents (JUnit 4 pla, sense Robolectric), **41 en total**:
   [`SharedTextExtractorTest.kt`](app/src/test/java/com/share2speech/util/SharedTextExtractorTest.kt) (7),
   [`SpeechTextSplitterTest.kt`](app/src/test/java/com/share2speech/util/SpeechTextSplitterTest.kt) (7),
   [`SpeechLanguageTest.kt`](app/src/test/java/com/share2speech/util/SpeechLanguageTest.kt) (10),
-  [`PcmToolsTest.kt`](app/src/test/java/com/share2speech/util/PcmToolsTest.kt) (7) i
-  [`WavFileTest.kt`](app/src/test/java/com/share2speech/util/WavFileTest.kt) (2).
+  [`PcmToolsTest.kt`](app/src/test/java/com/share2speech/util/PcmToolsTest.kt) (7),
+  [`WavFileTest.kt`](app/src/test/java/com/share2speech/util/WavFileTest.kt) (2) i
+  [`DictationSilenceTest.kt`](app/src/test/java/com/share2speech/util/DictationSilenceTest.kt) (4).
 - Si afegiu comportament a `SharedTextExtractor`, a `SpeechTextSplitter`, a `SpeechLanguage`,
-  a `PcmTools` o a `WavFile`, afegiu-hi proves.
+  a `PcmTools`, a `WavFile` o a `DictationSilence`, afegiu-hi proves.
 - Si afegiu lògica nova, poseu-la en un objecte/funció **pura** perquè sigui testejable a JVM
   sense emulador.
 - El pla de proves manual de 18 casos és la secció 9 del

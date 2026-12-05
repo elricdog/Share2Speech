@@ -40,7 +40,7 @@ Paste the output (or just say "all green"):
 
 ```
 ./gradlew :app:assembleDebug      # expected: BUILD SUCCESSFUL
-./gradlew :app:testDebugUnitTest  # expected: 33 tests, 0 failures
+./gradlew :app:testDebugUnitTest  # expected: 41 tests, 0 failures
 ./gradlew :app:lintDebug          # expected: 0 errors
 ./gradlew :app:assembleRelease    # expected: BUILD SUCCESSFUL
 ```

@@ -40,6 +40,7 @@ import com.share2speech.tts.TextToSpeechManager
 import com.share2speech.ui.WaveformView
 import com.share2speech.util.SharedTextExtractor
 import com.share2speech.util.SpeechLanguage
+import com.share2speech.util.TranscriptJoiner
 import java.io.File
 import java.util.Locale
 
@@ -100,6 +101,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var sttCopyButton: MaterialButton
     private lateinit var sttShareButton: MaterialButton
     private lateinit var sttReadButton: MaterialButton
+    private lateinit var sttClearButton: MaterialButton
 
     private var lastSharedText: String? = null
     private var lastSpokenText: String? = null
@@ -262,6 +264,7 @@ class MainActivity : AppCompatActivity() {
         sttCopyButton = findViewById(R.id.sttCopyButton)
         sttShareButton = findViewById(R.id.sttShareButton)
         sttReadButton = findViewById(R.id.sttReadButton)
+        sttClearButton = findViewById(R.id.sttClearButton)
     }
 
     // ------------------------------------------------------------------
@@ -582,6 +585,7 @@ class MainActivity : AppCompatActivity() {
         sttCopyButton.setOnClickListener { copyTranscript() }
         sttShareButton.setOnClickListener { shareTranscript() }
         sttReadButton.setOnClickListener { readTranscript() }
+        sttClearButton.setOnClickListener { clearTranscript() }
     }
 
     private fun renderModelStatus() {
@@ -665,19 +669,27 @@ class MainActivity : AppCompatActivity() {
     private fun transcribeUri(uri: Uri) {
         transcriber.ensureModelReady(
             listener = sttListener,
-            onReady = { transcriber.transcribeFile(sttListener, uri) }
+            onReady = {
+                // La transcripció d'un fitxer és un document sencer: substitueix el text
+                // anterior en lloc d'acumular-s'hi (el dictat sí que s'acumula).
+                transcript = ""
+                transcriber.transcribeFile(sttListener, uri)
+            }
         )
     }
 
     /** Callbacks del reconeixement (sempre al fil principal). */
     private val sttListener = object : OnDeviceTranscriber.Listener {
         override fun onPartial(text: String) {
-            sttTranscript.text = text
+            // L'hipòtesi parcial és una previsualització: el text ja confirmat es manté
+            // com a prefix perquè les frases separades no es perdin entre si.
+            sttTranscript.text = TranscriptJoiner.join(transcript, text)
         }
 
         override fun onFinal(text: String) {
-            transcript = text
-            sttTranscript.text = text
+            // Cada fragment tancat s'acumula: dir dues frases separades dóna les dues.
+            transcript = TranscriptJoiner.join(transcript, text)
+            sttTranscript.text = transcript
         }
 
         override fun onError(messageRes: Int) {
@@ -687,6 +699,17 @@ class MainActivity : AppCompatActivity() {
         override fun onLevel(level: Double) {
             sttWaveView.setLevel(level.toFloat())
         }
+
+        override fun onListeningStopped() {
+            // Fi de conversa (aturada manual o silenci): la UI torna a l'estat de repòs.
+            stopDictation()
+        }
+    }
+
+
+    private fun clearTranscript() {
+        transcript = ""
+        sttTranscript.setText(R.string.stt_transcript_empty)
     }
 
     private fun copyTranscript() {

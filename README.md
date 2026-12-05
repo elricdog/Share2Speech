@@ -207,7 +207,7 @@ Share2Speech/
 │       │   ├── util/PcmTools.kt            # PCM helpers (pure)
 │       │   └── util/WavFile.kt             # WAV writer (pure)
 │       ├── main/res/…                   # layout, strings (ca default, en, es), colors, icons
-│       └── test/java/com/share2speech/util/…   # 33 JVM unit tests
+│       └── test/java/com/share2speech/util/…   # 41 JVM unit tests
 ├── docs/                                # banner, screenshots, install guides
 ├── README.md · README.ca.md             # this file, and the Catalan one
 ├── install.md · install.ca.md           # end-user install guide
@@ -275,7 +275,7 @@ All versions live in [`gradle/libs.versions.toml`](gradle/libs.versions.toml).
 ```powershell
 # Windows (PowerShell)
 .\gradlew.bat :app:assembleDebug            # -> app\build\outputs\apk\debug\app-debug.apk
-.\gradlew.bat :app:testDebugUnitTest        # 33 unit tests (pure JVM, no emulator)
+.\gradlew.bat :app:testDebugUnitTest        # 41 unit tests (pure JVM, no emulator)
 .\gradlew.bat :app:lintDebug                # 0 errors expected
 ```
 
@@ -382,7 +382,7 @@ builds can be installed side by side.
 | Text queued while the engine has not answered | Guarantees automatic reading even when the share arrives during initialisation |
 | Long text split into fragments | Engines (Google's included) reject oversized input with `ERROR_INVALID_REQUEST (-8)`; the real limit is implementation-specific and not queryable from the public SDK, so a conservative 1000-character threshold is used and text is cut at sentence boundaries |
 | `stop()` in `onStop()`, `shutdown()` in `onDestroy()` | No audio in the background outside the explicit export capture; the capture service stops when the speech ends |
-| Pure `SharedTextExtractor` / `SpeechTextSplitter` / `SpeechLanguage` / `PcmTools` / `WavFile` | Testable on the JVM without Robolectric or an emulator: 33 unit tests |
+| Pure `SharedTextExtractor` / `SpeechTextSplitter` / `SpeechLanguage` / `PcmTools` / `WavFile` | Testable on the JVM without Robolectric or an emulator: 41 unit tests |
 | Classic views + `findViewById` | No Compose/ViewBinding: minimal stack, fast builds, comfortable editing from VS Code |
 | App bar is a `Toolbar` inside the layout, theme is `NoActionBar` | Android 15 (API 35) forces edge-to-edge windows for apps targeting SDK 35, and AppCompat's `ActionBar` then floats over the content — it covered the engine status card. The toolbar is a normal view and the root pays the window inset with `fitsSystemWindows` |
 | Language choice stored in `SharedPreferences`, applied through `applyPreferredLanguage()` | The engine object is expensive to recreate and the invariant "read as soon as it is ready" must survive a language change; only the locale is re-resolved, and a share that arrives mid-change stays queued |

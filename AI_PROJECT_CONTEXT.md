@@ -94,6 +94,8 @@ motor; la UI no consulta mai `TextToSpeech` directament. El canal `C2 → C` del
 | `util/SpeechLanguage.kt` | Mapa pur etiqueta d'idioma ↔ `Locale`: normalitza (`ca_ES`, `CA-es`), construeix la llista de candidats amb l'idioma triat primer i digue si el motor ha satisfet la tria (`matches()`, compara només l'idioma base) |
 | `util/PcmTools.kt` | Operacions pures sobre PCM 16 bits *little-endian*: mescla de canals, remostreig i nivell RMS |
 | `util/WavFile.kt` | Escriptor pur de capçaleres i dades WAV (16 bits, mono, 16 kHz) |
+| `util/DictationSilence.kt` | Política pura d'aturada automàtica del dictat: silenci continu (sense veu ni paraules) de 3 s des de la darrera frase tanca la sessió |
+| `util/TranscriptJoiner.kt` | Unió pura de fragments de transcripció: cada frase tancada s'acumula amb un espai, mai no substitueix l'anterior |
 | `ui/WaveformView.kt` | Vista pròpia de barres: animades mentre el motor llegeix, amb el nivell RMS real mentre es dicta |
 | `res/layout/activity_main.xml` | Barra d'aplicació (`Toolbar`), `TabLayout` amb les dues pestanyes, indicador d'estat, selectors d'idioma i de veu, text rebut, camp «Text a llegir», botons, sliders de velocitat i to, ones i panell de transcripció. L'arrel paga l'inset del sistema (`fitsSystemWindows`) perquè la barra no tapar la targeta d'estat |
 | `res/values/{strings,colors,themes}.xml`, `res/values-en/strings.xml`, `res/values-es/strings.xml`, `res/values-night/colors.xml` | Textos en català (per defecte), anglès i castellà; paleta; tema Material **NoActionBar** DayNight |
@@ -103,6 +105,8 @@ motor; la UI no consulta mai `TextToSpeech` directament. El canal `C2 → C` del
 | `app/src/test/…/SpeechLanguageTest.kt` | 10 proves unitàries del mapa idioma ↔ `Locale` (normalització, candidats, `matches()`) |
 | `app/src/test/…/PcmToolsTest.kt` | 7 proves unitàries de les utilitats de PCM (little-endian, mescla, remostreig, RMS) |
 | `app/src/test/…/WavFileTest.kt` | 2 proves unitàries de l'escriptor WAV (capçalera vàlida, dades) |
+| `app/src/test/…/DictationSilenceTest.kt` | 4 proves unitàries de l'aturada per silenci (compte enrere, veu que el reinicia, llindar RMS, reset) |
+| `app/src/test/…/TranscriptJoinerTest.kt` | 4 proves unitàries de la unió de fragments (acumulació, buits, espais) |
 | `.vscode/settings.json` | Importació Gradle, codificació UTF-8, exclusions de cerca, `ANDROID_HOME` al terminal |
 | `signing.properties.example` | Plantilla de signatura de producció |
 
@@ -391,12 +395,12 @@ sense una justificació escrita aquí.
 ./gradlew :app:assembleDebug :app:testDebugUnitTest :app:lintDebug :app:assembleRelease
 ```
 
-Estat conegut de la darrera verificació (v2.0.0, 5 de desembre de 2026, JDK 21, SDK 35):
+Estat conegut de la darrera verificació (v2.0.1, 5 de desembre de 2026, JDK 21, SDK 35):
 
 | Ordre | Resultat |
 |---|---|
 | `:app:assembleDebug` | **BUILD SUCCESSFUL** → `app/build/outputs/apk/debug/app-debug.apk` |
-| `:app:testDebugUnitTest` | **33 proves, 0 fallades** (`SharedTextExtractorTest` 7 + `SpeechTextSplitterTest` 7 + `SpeechLanguageTest` 10 + `PcmToolsTest` 7 + `WavFileTest` 2) |
+| `:app:testDebugUnitTest` | **41 proves, 0 fallades** (`SharedTextExtractorTest` 7 + `SpeechTextSplitterTest` 7 + `SpeechLanguageTest` 10 + `PcmToolsTest` 7 + `WavFileTest` 2 + `DictationSilenceTest` 4 + `TranscriptJoinerTest` 4) |
 | `:app:lintDebug` | **BUILD SUCCESSFUL**, 0 errors (avisos informatius: `GradleDependency`, `OldTargetApi`, `Typos`…) |
 | `:app:assembleRelease` | **BUILD SUCCESSFUL** → `app-release.apk` signat (R8 + shrink) |
 
@@ -433,6 +437,14 @@ contrastar amb el registre i l'estat de l'àudio. El text compartit es transmet 
 | Fitxer d'àudio compartit | `ACTION_SEND` amb `audio/*` → `AudioFileDecoder` converteix a PCM mono 16 kHz (taxa de **sortida** del còdec) → transcripció correcta |
 | Exportació d'àudio | `startForeground()` primer de tot (sense `ForegroundServiceDidNotStartInTimeException` a Android 14+); notificació visible; WAV escrit i offerit pel menú Compartir |
 | Selector de veu | Triant una veu concreta del motor, la tria sobreviscu a `am force-stop` + reobertura |
+
+### Correccions del dictat (v2.0.1, emulator Pixel_7a, Android 15)
+
+| Cas | Evidència obtinguda |
+|---|---|
+| Aturada automàtica per silenci | Amb el micròfon obert i sense veu: el botó passa de «Atura el dictat» a «Dictat» sens intervenció de l'usuari (silenci continu de 3 s → `DictationSilence` tanca la sessió i `onListeningStopped` reposa la UI) |
+| Frases separades s'acumulen | Cada fragment tancat per Vosk s'afegeix al text confirmat (`TranscriptJoiner`); la hipòtesi parcial es mostra com a previsualització sobre el text ja confirmat. Cobert per 4 proves de JVM |
+| Botó Esborra | Netia la targeta de transcripció i torna al text de marcador de posició |
 
 Els 18 casos del pla manual (1-12 text → veu, 13-15 veu → text, 16 selector de veu, 17
 exportació d'àudio, 18 rellegir la transcripció) segueixen sent la referència a la secció 9 del

@@ -9,6 +9,7 @@ import android.net.Uri
 import android.os.Handler
 import android.util.Log
 import com.share2speech.R
+import com.share2speech.util.DictationSilence
 import com.share2speech.util.PcmTools
 import org.json.JSONObject
 import org.vosk.Model
@@ -39,6 +40,12 @@ class OnDeviceTranscriber(private val context: Context) {
         fun onFinal(text: String)
         fun onError(messageRes: Int)
         fun onLevel(level: Double)
+
+        /**
+         * La dictació ha acabat (l'usuari ha aturat o hi ha hagut silenci prou llarg
+         * després de la darrera frase). S'invoca un cop per sessió d'escolta.
+         */
+        fun onListeningStopped()
     }
 
     private val executor = Executors.newSingleThreadExecutor { r ->
@@ -163,17 +170,33 @@ class OnDeviceTranscriber(private val context: Context) {
                 recognizer = Recognizer(m, PcmTools.TARGET_SAMPLE_RATE.toFloat())
                 val chunkBytes = PcmTools.chunkSize(PcmTools.TARGET_SAMPLE_RATE)
                 val buffer = ByteArray(chunkBytes)
+                val silence = DictationSilence(System::currentTimeMillis)
                 while (micRunning) {
                     val read = record.read(buffer, 0, buffer.size)
                     if (read <= 0) continue
-                    mainHandler.post { listener.onLevel(PcmTools.rmsLevel(buffer.copyOf(read))) }
+                    val level = PcmTools.rmsLevel(buffer.copyOf(read))
+                    mainHandler.post { listener.onLevel(level) }
+                    var hasWords = false
                     val isFinal = recognizer.acceptWaveForm(buffer, read)
                     if (isFinal) {
                         val text = textOf(recognizer.getFinalResult())
-                        if (text.isNotEmpty()) mainHandler.post { listener.onFinal(text) }
+                        if (text.isNotEmpty()) {
+                            hasWords = true
+                            mainHandler.post { listener.onFinal(text) }
+                        }
                     } else {
                         val partial = textOf(recognizer.getPartialResult())
-                        if (partial.isNotEmpty()) mainHandler.post { listener.onPartial(partial) }
+                        if (partial.isNotEmpty()) {
+                            hasWords = true
+                            mainHandler.post { listener.onPartial(partial) }
+                        }
+                    }
+                    // Final de conversa: silenci prou llarg després de la darrera frase.
+                    // Buidem el fragment pendent i aturem el micròfon sens treure la mà.
+                    if (silence.onFrame(level, hasWords)) {
+                        micRunning = false
+                        val tail = textOf(recognizer.getFinalResult())
+                        if (tail.isNotEmpty()) mainHandler.post { listener.onFinal(tail) }
                     }
                 }
             } catch (t: Throwable) {
@@ -193,6 +216,7 @@ class OnDeviceTranscriber(private val context: Context) {
                 record.release()
                 micRunning = false
                 mainHandler.post { listener.onLevel(0.0) }
+                mainHandler.post { listener.onListeningStopped() }
             }
         }
     }

@@ -464,6 +464,14 @@
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
                             android:text="@string/action_stt_read" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/sttClearButton"
+                            style="@style/Widget.Share2Speech.Button.Text"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="@string/action_stt_clear" />
                     </LinearLayout>
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>

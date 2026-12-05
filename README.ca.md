@@ -415,7 +415,7 @@ Get-ChildItem .\app\build\outputs\apk\debug\
 ### 5.2 Proves unitàries i anàlisi estàtica
 
 ```powershell
-.\gradlew.bat :app:testDebugUnitTest   # 33 proves: SharedTextExtractor + SpeechTextSplitter + SpeechLanguage + PcmTools + WavFile
+.\gradlew.bat :app:testDebugUnitTest   # 41 proves: SharedTextExtractor + SpeechTextSplitter + SpeechLanguage + PcmTools + WavFile + DictationSilence + TranscriptJoiner
 .\gradlew.bat :app:lintDebug           # informe a app/build/reports/lint-results-debug.html
 .\gradlew.bat :app:assembleRelease     # release minificat (R8), sense signar
 .\gradlew.bat clean                    # neteja

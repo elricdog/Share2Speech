@@ -31,7 +31,7 @@ git checkout -b my-topic        # short, descriptive branch name
 Before opening a pull request, make sure:
 
 * [ ] `:app:assembleDebug` succeeds
-* [ ] `:app:testDebugUnitTest` succeeds (currently 33 tests)
+* [ ] `:app:testDebugUnitTest` succeeds (currently 41 tests)
 * [ ] `:app:lintDebug` has no errors
 * [ ] `:app:assembleRelease` succeeds (R8 + resource shrinking)
 * [ ] The manual test cases still pass ([README.ca.md §9](README.ca.md#9-pla-de-proves-i-verificació), 18 cases)

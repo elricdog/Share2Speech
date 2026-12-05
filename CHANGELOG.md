@@ -8,6 +8,21 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 _Nothing pending._
 
+## [2.0.1] - 2026-12-05
+
+### Added
+- **Automatic stop at the end of the conversation**: dictation now ends by itself after 3
+  seconds of silence following the last phrase (`util/DictationSilence`, pure and tested);
+  the microphone button and the listening hint return to rest state on their own.
+- **Clear button** in the transcript card (*Esborra* / *Clear* / *Borrar*) to start over.
+
+### Fixed
+- **Separated sentences are concatenated**: each closed recognition fragment is appended to
+  the transcript instead of replacing it, so saying two sentences with a pause in between
+  keeps both. Partial hypotheses are shown as a preview on top of the confirmed text.
+- Transcribing a whole audio file replaces the transcript (a document is not appended to a
+  dictation), while microphone dictation keeps accumulating across sessions.
+
 ## [2.0.0] - 2026-12-05
 
 ### Added
@@ -115,7 +130,8 @@ First public release.
 - Documentation examples used the wrong extra key (`android.intent.extra.text`); the correct key
   `android.intent.extra.TEXT` is now used everywhere.
 
-[Unreleased]: https://github.com/elricdog/Share2Speech/compare/v2.0.0...HEAD
+[Unreleased]: https://github.com/elricdog/Share2Speech/compare/v2.0.1...HEAD
+[2.0.1]: https://github.com/elricdog/Share2Speech/releases/tag/v2.0.1
 [2.0.0]: https://github.com/elricdog/Share2Speech/releases/tag/v2.0.0
 [1.1.0]: https://github.com/elricdog/Share2Speech/releases/tag/v1.1.0
 [1.0.0]: https://github.com/elricdog/Share2Speech/releases/tag/v1.0.0
