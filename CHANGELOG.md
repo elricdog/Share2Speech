@@ -8,6 +8,16 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 _Nothing pending._
 
+## [2.0.2] - 2026-12-05
+
+### Added
+- **Version next to the app title**: the toolbar now reads *Share2Speech 2.0.2*, taken from
+  the package's `versionName` at runtime (the debug build shows its `-debug` suffix), so the
+  installed build is always identifiable without opening settings.
+- **Donation button at the bottom** of both tabs: opens `https://paypal.me/elricdog` — the
+  same link as the README badges and `.github/FUNDING.yml`. No new permission: it is a plain
+  `ACTION_VIEW` intent handled by the system browser.
+
 ## [2.0.1] - 2026-12-05
 
 ### Added
@@ -130,7 +140,8 @@ First public release.
 - Documentation examples used the wrong extra key (`android.intent.extra.text`); the correct key
   `android.intent.extra.TEXT` is now used everywhere.
 
-[Unreleased]: https://github.com/elricdog/Share2Speech/compare/v2.0.1...HEAD
+[Unreleased]: https://github.com/elricdog/Share2Speech/compare/v2.0.2...HEAD
+[2.0.2]: https://github.com/elricdog/Share2Speech/releases/tag/v2.0.2
 [2.0.1]: https://github.com/elricdog/Share2Speech/releases/tag/v2.0.1
 [2.0.0]: https://github.com/elricdog/Share2Speech/releases/tag/v2.0.0
 [1.1.0]: https://github.com/elricdog/Share2Speech/releases/tag/v1.1.0

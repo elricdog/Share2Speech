@@ -84,6 +84,9 @@
     <string name="action_stt_share">Share the text</string>
     <string name="action_stt_read">Read aloud</string>
     <string name="action_stt_clear">Clear</string>
+    <string name="action_donate">Donate via PayPal</string>
+    <string name="url_donate" translatable="false">https://paypal.me/elricdog</string>
+    <string name="msg_donate_unavailable">No browser found to open PayPal.</string>
     <string name="msg_stt_copied">Text copied to the clipboard.</string>
     <string name="msg_stt_model_missing">The voice model has not been downloaded yet.</string>
     <string name="msg_stt_model_corrupt">The voice model is corrupt: download it again.</string>

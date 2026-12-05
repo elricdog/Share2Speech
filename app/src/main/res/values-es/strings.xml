@@ -84,6 +84,9 @@
     <string name="action_stt_share">Compartir el texto</string>
     <string name="action_stt_read">Leer en voz alta</string>
     <string name="action_stt_clear">Borrar</string>
+    <string name="action_donate">Donación por PayPal</string>
+    <string name="url_donate" translatable="false">https://paypal.me/elricdog</string>
+    <string name="msg_donate_unavailable">No se ha encontrado ningún navegador para abrir PayPal.</string>
     <string name="msg_stt_copied">Texto copiado al portapapeles.</string>
     <string name="msg_stt_model_missing">El modelo de voz todavía no está descargado.</string>
     <string name="msg_stt_model_corrupt">El modelo de voz está corrupto: vuélvelo a descargar.</string>

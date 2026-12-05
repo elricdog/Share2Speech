@@ -181,6 +181,7 @@ class MainActivity : AppCompatActivity() {
         setContentView(R.layout.activity_main)
 
         bindViews()
+        configureAppBarTitle()
         restoringInstanceState = savedInstanceState != null
 
         statusText.setText(R.string.status_engine_initializing)
@@ -209,6 +210,7 @@ class MainActivity : AppCompatActivity() {
         configureLanguageSelector()
         configureVoiceSelector()
         configureSttPane()
+        configureDonateButton()
 
         speakButton.setOnClickListener { onSpeakClicked() }
         stopButton.setOnClickListener {
@@ -288,6 +290,37 @@ class MainActivity : AppCompatActivity() {
     private fun showPane(stt: Boolean) {
         findViewById<View>(R.id.ttsPane).visibility = if (stt) View.GONE else View.VISIBLE
         findViewById<View>(R.id.sttPane).visibility = if (stt) View.VISIBLE else View.GONE
+    }
+
+    /**
+     * El títol de la barra porta la versió real del paquet (la que es fa servir en
+     * desenvolupament és la mateixa que la de producció, amb sufix «-debug»).
+     */
+    private fun configureAppBarTitle() {
+        val version = try {
+            packageManager.getPackageInfo(packageName, 0).versionName
+        } catch (t: Throwable) {
+            Log.w(TAG, "No s'ha pogut llegir la versió del paquet", t)
+            null
+        }
+        val toolbar = findViewById<androidx.appcompat.widget.Toolbar>(R.id.appBar)
+        toolbar.title = if (version.isNullOrBlank()) {
+            getString(R.string.app_name)
+        } else {
+            getString(R.string.app_name) + "  " + version
+        }
+    }
+
+    /** El peu obre el PayPal del repositori (mateix enllaç que README i FUNDING.yml). */
+    private fun configureDonateButton() {
+        findViewById<View>(R.id.donateButton).setOnClickListener {
+            val uri = Uri.parse(getString(R.string.url_donate))
+            try {
+                startActivity(Intent(Intent.ACTION_VIEW, uri))
+            } catch (t: ActivityNotFoundException) {
+                toast(getString(R.string.msg_donate_unavailable))
+            }
+        }
     }
 
     /**

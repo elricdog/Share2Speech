@@ -439,7 +439,8 @@ See [`CONTRIBUTING.md`](CONTRIBUTING.md), [`SECURITY.md`](SECURITY.md) and
 
 Licensed under the **Apache License 2.0** — see [`LICENSE`](LICENSE).
 
-If this project saves you reading a screen somewhere out there, consider supporting it:
+If this project saves you reading a screen somewhere out there, consider supporting it — the
+app itself has a **Donate via PayPal** button at the bottom of both tabs (since v2.0.2):
 
 <p align="center">
   <a href="https://paypal.me/elricdog"><img src="https://img.shields.io/badge/PayPal-Donate-00457C?logo=paypal&logoColor=white" alt="Donate with PayPal"></a>

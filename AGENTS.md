@@ -73,7 +73,7 @@ Aquests comportaments són la raó de ser de l'app. Si un canvi en trenca un, el
     compartir-lo de nou.
 11. **Interfície en tres idiomes, sincronitzades**: `res/values/strings.xml` (català, per
     defecte), `res/values-en/` i `res/values-es/` han de contenir **exactament** les mateixes
-    claus — **74 cadascuna a la v2.0.1**. Si afegiu o canvieu una cadena d'un fitxer, canvieu
+    claus — **77 cadascuna a la v2.0.2**. Si afegiu o canvieu una cadena d'un fitxer, canvieu
     les tres, i cap cadena nova es declara dins `.kt` o dels layouts. `lintDebug` ho vigila
     (`MissingTranslation`/`ExtraTranslation`).
 12. **Barra d'aplicació dins del layout**: el tema és `NoActionBar` i la barra és un `Toolbar`

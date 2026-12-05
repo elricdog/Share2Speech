@@ -59,6 +59,9 @@ El document complet d'instal·lació, compilació, proves i decisions tècniques
 La versió en anglès és al [README.md](README.md); la guia per a qui només vol instal·lar l'app és
 a [install.ca.md](install.ca.md).
 
+Si el projecte vos'estalvia llegir una pantalla enlloc, podeu donar-vos-hi suport — l'app té
+un botó **«Donació per PayPal»** al peu de les dues pestanyes (des de la v2.0.2):
+
 <p align="center">
   <a href="https://paypal.me/elricdog"><img src="https://img.shields.io/badge/PayPal-Donar-00457C?logo=paypal&logoColor=white" alt="Donar amb PayPal"></a>
   <a href="https://github.com/sponsors/elricdog"><img src="https://img.shields.io/badge/GitHub_Sponsors-Donar-ea4aaa?logo=githubsponsors&logoColor=white" alt="Donar a GitHub Sponsors"></a>

@@ -88,6 +88,9 @@
     <string name="action_stt_share">Comparteix el text</string>
     <string name="action_stt_read">Llegeix en veu alta</string>
     <string name="action_stt_clear">Esborra</string>
+    <string name="action_donate">Donació per PayPal</string>
+    <string name="url_donate" translatable="false">https://paypal.me/elricdog</string>
+    <string name="msg_donate_unavailable">No s\'ha trobat cap navegador per obrir PayPal.</string>
     <string name="msg_stt_copied">Text copiat al porta-retalls.</string>
     <string name="msg_stt_model_missing">El model de veu encara no està descarregat.</string>
     <string name="msg_stt_model_corrupt">El model de veu és corrupte: torneu-lo a descarregar.</string>

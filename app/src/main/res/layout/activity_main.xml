@@ -20,7 +20,8 @@
         android:layout_height="?attr/actionBarSize"
         android:background="?attr/colorPrimary"
         app:title="@string/app_name"
-        app:titleTextColor="@color/brand_on_primary" />
+        app:titleTextColor="@color/brand_on_primary"
+        tools:title="Share2Speech 2.0.1" />
 
     <com.google.android.material.tabs.TabLayout
         android:id="@+id/tabs"
@@ -477,4 +478,13 @@
             </com.google.android.material.card.MaterialCardView>
         </LinearLayout>
     </ScrollView>
+
+    <!-- ============ peu: donació ============ -->
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/donateButton"
+        style="@style/Widget.Share2Speech.Button.Text"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center_horizontal"
+        android:text="@string/action_donate" />
 </LinearLayout>
