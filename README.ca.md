@@ -14,7 +14,7 @@
   <a href="https://github.com/elricdog/Share2Speech/releases"><img src="https://img.shields.io/github/downloads/elricdog/Share2Speech/total?label=descarregues&color=FF8F00" alt="Descàrregues"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/llic%C3%A8ncia-Apache%202.0-blue.svg" alt="Llicència"></a>
   <a href="https://github.com/elricdog/Share2Speech/actions/workflows/android.yml"><img src="https://img.shields.io/github/actions/workflow/status/elricdog/Share2Speech/android.yml?label=compilaci%C3%B3" alt="Compilació"></a>
-  <img src="https://img.shields.io/badge/permisos-0-red" alt="Zero permisos">
+  <img src="https://img.shields.io/badge/al%20dispositiu-TTS%20%C2%B7%20STT-00695C" alt="TTS i STT al dispositiu">
 </p>
 
 Aplicació nativa d'Android en **Kotlin** que apareix al menú **Comparteix** del sistema.
@@ -22,9 +22,25 @@ Comparteix-hi qualsevol text (`text/plain`) — des d'un navegador, un xat o una
 — i **el llegeix en veu alta de seguida**, amb el motor `TextToSpeech` del propi telèfon. Sense
 cap clic, sense compte i sense núvol.
 
-* **Zero permisos.** `TextToSpeech` no en necessita cap, i l'app no en demana cap.
-* **Zero xarxa.** Sense client HTTP, analítica, Firebase, publicitat ni seguiment. El text
-  compartit mai no surt del dispositiu.
+Funciona en **dues direccions**, totes dues al dispositiu: *Text → veu* (compartiu text i
+escolteu-lo) i *Veu → text* (compartiu un fitxer d'àudio o dicteu, i en rebreu la transcripció).
+També podeu exportar el que ha llegit el motor com a fitxer WAV i triar la veu concreta del motor.
+
+* **Zero seguiment.** Sense client HTTP propi, analítica, Firebase ni publicitat. El
+  text compartit i l'àudio mai no surten del dispositiu: l'única crida de xarxa és la descàrrega
+  puntual del model de reconeixement de veu, feta pel `DownloadManager` del sistema.
+* **Veu → text, 100% al dispositiu.** Una segona pestanya transcriu àudio en **català** amb
+  [Vosk](https://alphacephei.com/vosk/) i el seu model petit català (~42 MB, es descarrega una
+  sola vegada, Apache 2.0). L'àudio no es puja mai: la transcripció es fa al telèfon.
+* **Exportació d'àudio.** A Android 10+ (API 29) el botó *Exporta àudio* enregistra el que ha
+  llegit el motor i ofereix el WAV al menú Compartir del sistema — només surt del dispositiu si
+  el compartiu vosaltres.
+* **Pocs permisos, tots justificats.** El text a veu no en necessita cap; el micròfon, la
+  notificació i la captura d'àudio només existeixen per al dictat i per a l'exportació, i
+  `INTERNET` només per descarregar el model de Vosk. Cadascun està justificat al manifest.
+* **Una dependència addicional**: `com.alphacephei:vosk-android` per al reconeixement al
+  dispositiu. Sense Compose, sense Hilt, sense Room, sense corrutines — vistes clàssiques i un
+  cicle de vida simple, a propòsit.
 * **Lectura automàtica**, encara que la compartició arribi abans que el motor hagi acabat
   d'inicialitzar-se.
 * **Català primer**: `ca-ES` → `es-ES` → `en-US` → idioma del dispositiu → anglès genèric.
@@ -36,6 +52,8 @@ cap clic, sense compte i sense núvol.
   una altra velocitat o en un altre idioma) sense tornar a l'aplicació d'origen.
 * **Textos llargs**: fins a 20.000 caràcters, dividits en locucions encadenades.
 * **Sense lectures duplicades** ni en girar el dispositiu.
+* **Una ona que es mou**: el `WaveformView` propi s'anima mentre el motor parla i mostra el nivell
+  RMS real del micròfon mentre dicteu.
 
 El document complet d'instal·lació, compilació, proves i decisions tècniques és aquest fitxer.
 La versió en anglès és al [README.md](README.md); la guia per a qui només vol instal·lar l'app és
@@ -55,7 +73,9 @@ interacció addicional, amb el motor natiu `android.speech.tts.TextToSpeech`.
 - Paquet: `com.share2speech` (les muntatges de depuració: `com.share2speech.debug`)
 - Idioma de la UI: **català (per defecte), castellà o anglès**, segons l'idioma configurat a Android
 - Prioritat de veu: **ca-ES → es-ES → en-US → idioma del dispositiu**, amb un selector per forçar-ne una
-- Cap permís declarat i cap connexió de xarxa: el text compartit **mai no surt del dispositiu**
+- Dos modes: **text → veu** (lectura automàtica) i **veu → text** (transcripció local amb Vosk)
+- Permisos mínims i justificats; el text compartit i l'àudio **mai no surten del dispositiu**
+  (l'única xarxa és la descàrrega puntual del model de veu)
 
 📥 Per instal·lar l'aplicació al telèfon, sense compilar: **[install.ca.md](install.ca.md)**.
 
@@ -92,6 +112,7 @@ mateixes pantalles en anglès, a [`docs/screenshots/`](docs/screenshots/).)*
 | `androidx.core:core-ktx` | 1.15.0 |
 | `androidx.appcompat:appcompat` | 1.7.0 |
 | `com.google.android.material:material` | 1.12.0 |
+| `com.alphacephei:vosk-android` | 0.3.47 (Apache 2.0, STT al dispositiu) |
 | `junit:junit` (només tests) | 4.13.2 |
 
 Totes les versions es declaren en un únic lloc: [`gradle/libs.versions.toml`](gradle/libs.versions.toml).
@@ -100,35 +121,48 @@ Totes les versions es declaren en un únic lloc: [`gradle/libs.versions.toml`](g
 
 ## 2. Arquitectura en 60 segons
 
+La interfície té dues pestanyes, i cada una té el seu propi canal:
+
 ```
-Intent ACTION_SEND (text/plain)
-        │
-        ▼
-MainActivity ──► SharedTextExtractor (nucli pur, testejable)
-        │                     │
-        │  text net o null    │ deduplicació (text + finestra 3 s)
-        ▼                     ▼
-   mostrar a la UI ──► TextToSpeechManager ──► TextToSpeech (motor del sistema)
-   (targeta d'estat,        │
-    selector d'idioma,      ├─ OnInitListener (asíncron)
-    camp de text)           ├─ SpeechLanguage: primer l'idioma triat, després ca → es → en → dispositiu
-                            ├─ SpeechTextSplitter (text llarg → diverses locucions)
-                            ├─ QUEUE_FLUSH i després QUEUE_ADD + setSpeechRate/setPitch
-                            ├─ applyPreferredLanguage() a cada canvi del selector
-                            └─ shutdown() a onDestroy()
-                                    ▲
-            SharedPreferences ──────┘  (etiqueta d'idioma, restaurada a onCreate)
+Pestanya «Text → veu»                                Pestanya «Veu → text»
+─────────────────────                                ─────────────────────
+Intent ACTION_SEND (text/plain)                      Intent ACTION_SEND (audio/*)
+        │                                             o botó «Dicta» (micròfon)
+        ▼                                             │
+MainActivity ──► SharedTextExtractor                   ▼
+        │                                    stt/AudioFileDecoder
+        ▼                                    (MediaExtractor/Codec → PCM mono 16 kHz)
+TextToSpeechManager ──► TextToSpeech                        │
+        ├─ OnInitListener (asíncron)                        ▼
+        ├─ SpeechLanguage (ca → es → en → dispositiu)  stt/OnDeviceTranscriber
+        ├─ SpeechTextSplitter (text llarg)                  │  Vosk, fora de línia
+        ├─ QUEUE_FLUSH i després QUEUE_ADD                  │  resultats parcials + RMS
+        ├─ AudioCaptureService (MediaProjection,            ▼
+        │    exportació WAV, API 29+)             targeta de transcripció:
+        └─ shutdown() a onDestroy()                        │  copia · comparteix · llegir en veu alta
+                │                                    util/PcmTools · util/WavFile (purs)
+                └─► PcmTools + WavFile ──► WAV ──► FileProvider ──► menú Compartir
+                        ▲
+        SharedPreferences ┘  (etiqueta d'idioma i veu, restaurades a onCreate)
+        stt/VoskModelDownloader + ModelUnzipper: ~42 MB una sola vegada (DownloadManager)
 ```
 
 Fitxers clau:
 
 | Fitxer | Responsabilitat |
 |---|---|
-| [`MainActivity.kt`](app/src/main/java/com/share2speech/MainActivity.kt) | UI, cicle de vida, intencions, deduplicació |
-| [`tts/TextToSpeechManager.kt`](app/src/main/java/com/share2speech/tts/TextToSpeechManager.kt) | tot el TextToSpeech (inicialització, idioma, paràmetres, locució, alliberament) |
+| [`MainActivity.kt`](app/src/main/java/com/share2speech/MainActivity.kt) | UI, cicle de vida, pestanyes, intencions (text i àudio), deduplicació |
+| [`tts/TextToSpeechManager.kt`](app/src/main/java/com/share2speech/tts/TextToSpeechManager.kt) | tot el TextToSpeech (inicialització, idioma, veu, paràmetres, locució, alliberament) |
+| [`tts/AudioCaptureService.kt`](app/src/main/java/com/share2speech/tts/AudioCaptureService.kt) | servei en primer pla (`mediaProjection`) que captura la sortida del motor i en fa un WAV (API 29+) |
+| [`stt/OnDeviceTranscriber.kt`](app/src/main/java/com/share2speech/stt/OnDeviceTranscriber.kt) | cicle de vida del model i del reconèixer de Vosk; transmissió del micròfon amb resultats parcials |
+| [`stt/VoskModelDownloader.kt`](app/src/main/java/com/share2speech/stt/VoskModelDownloader.kt) | descàrrega puntual del model català amb el `DownloadManager` del sistema, amb progrés |
+| [`stt/ModelUnzipper.kt`](app/src/main/java/com/share2speech/stt/ModelUnzipper.kt) | descomprimeix el model a l'emmagatzematge privat, rebutjant entrades que surtin del directori destí |
+| [`stt/AudioFileDecoder.kt`](app/src/main/java/com/share2speech/stt/AudioFileDecoder.kt) | `MediaExtractor` + `MediaCodec` → PCM mono de 16 kHz, la taxa que espera Vosk |
+| [`util/PcmTools.kt`](app/src/main/java/com/share2speech/util/PcmTools.kt) · [`util/WavFile.kt`](app/src/main/java/com/share2speech/util/WavFile.kt) | utilitats pures de PCM i WAV (16 bits *little-endian*) per a la captura, la decodificació i l'exportació |
 | [`util/SharedTextExtractor.kt`](app/src/main/java/com/share2speech/util/SharedTextExtractor.kt) | interpretació segura de `EXTRA_TEXT` / `EXTRA_TITLE` |
 | [`util/SpeechTextSplitter.kt`](app/src/main/java/com/share2speech/util/SpeechTextSplitter.kt) | divideix un text llarg en locucions (els motors TTS rebutgen entrades masses grans) |
 | [`util/SpeechLanguage.kt`](app/src/main/java/com/share2speech/util/SpeechLanguage.kt) | mapa pur entre l'etiqueta d'idioma desada a les preferències i els `Locale` candidats que es proposen al motor |
+| [`ui/WaveformView.kt`](app/src/main/java/com/share2speech/ui/WaveformView.kt) | vista pròpia: barres animades en llegir i nivells RMS reals en dictar |
 | [`res/layout/activity_main.xml`](app/src/main/res/layout/activity_main.xml) | interfície (barra d'aplicació inclosa, per no dependre de l'ActionBar) |
 | [`res/values/strings.xml`](app/src/main/res/values/strings.xml) + [`values-en`](app/src/main/res/values-en/strings.xml) + [`values-es`](app/src/main/res/values-es/strings.xml) | textos en català (per defecte), anglès i castellà |
 | [`AndroidManifest.xml`](app/src/main/AndroidManifest.xml) | intent filters, `<queries>` TTS, `singleTask`, `configChanges` |
@@ -168,9 +202,14 @@ Share2Speech/
         │   ├── java/com/share2speech/
         │   │   ├── MainActivity.kt
         │   │   ├── tts/TextToSpeechManager.kt
+        │   │   ├── tts/AudioCaptureService.kt             // exportació WAV (API 29+, primer pla)
+        │   │   ├── stt/                                   // veu → text al dispositiu (Vosk)
+        │   │   ├── ui/WaveformView.kt                     // ona animada
         │   │   ├── util/SharedTextExtractor.kt
         │   │   ├── util/SpeechLanguage.kt                 // etiqueta d'idioma ↔ Locale
-        │   │   └── util/SpeechTextSplitter.kt
+        │   │   ├── util/SpeechTextSplitter.kt
+        │   │   ├── util/PcmTools.kt                       // utilitats de PCM (pures)
+        │   │   └── util/WavFile.kt                        // escriptor de WAV (pur)
         │   └── res/
         │       ├── drawable/{ic_launcher_background,ic_launcher_foreground,ic_status_dot,bg_card}.xml
         │       ├── layout/activity_main.xml
@@ -182,7 +221,9 @@ Share2Speech/
         │       └── values-night/colors.xml
         ├── test/java/com/share2speech/util/SharedTextExtractorTest.kt
         ├── test/java/com/share2speech/util/SpeechLanguageTest.kt
-        └── test/java/com/share2speech/util/SpeechTextSplitterTest.kt
+        ├── test/java/com/share2speech/util/SpeechTextSplitterTest.kt
+        ├── test/java/com/share2speech/util/PcmToolsTest.kt
+        └── test/java/com/share2speech/util/WavFileTest.kt
 ```
 
 ---
@@ -370,7 +411,7 @@ Get-ChildItem .\app\build\outputs\apk\debug\
 ### 5.2 Proves unitàries i anàlisi estàtica
 
 ```powershell
-.\gradlew.bat :app:testDebugUnitTest   # 24 proves: SharedTextExtractor + SpeechTextSplitter + SpeechLanguage
+.\gradlew.bat :app:testDebugUnitTest   # 33 proves: SharedTextExtractor + SpeechTextSplitter + SpeechLanguage + PcmTools + WavFile
 .\gradlew.bat :app:lintDebug           # informe a app/build/reports/lint-results-debug.html
 .\gradlew.bat :app:assembleRelease     # release minificat (R8), sense signar
 .\gradlew.bat clean                    # neteja
@@ -584,14 +625,17 @@ adb shell am start -a android.intent.action.SEND -t text/plain \
 | Decisió | Motiu |
 |---|---|
 | `<queries>` amb `android.intent.action.TTS_SERVICE` al manifest | Des d'Android 11, sense declaració de visibilitat el sistema no pot veure els motors TTS i la inicialització falla amb `ERROR_SERVICE`. No s'usa `QUERY_ALL_PACKAGES` (permís sensible rebutjat per Play). |
-| Cap `<uses-permission>` | TextToSpeech no requereix permisos. Menys superfície d'auditoria i cap diàleg molest. |
+| Cinc `<uses-permission>`, cadascun amb un sol ús | `RECORD_AUDIO` només per al dictat, `POST_NOTIFICATIONS` només per a la notificació de captura, `FOREGROUND_SERVICE` + `FOREGROUND_SERVICE_MEDIA_PROJECTION` només per a l'exportació WAV i `INTERNET` només perquè el `DownloadManager` del sistema pugui descarregar el model de Vosk. El text a veu continua sense necessitar-ne cap. |
+| Vosk per al reconeixement de veu | Apache 2.0, s'executa sencer al telèfon i porta el millor model petit **català** lliure (~42 MB). Cap STT al núvol, cap compte, cap facturació per minut — i cap àudio que surti del dispositiu. |
+| El model es descarrega una sola vegada, pel sistema | El `DownloadManager` mostra el seu progrés i la seva notificació i sobreviu quan l'app passa a segon pla; `ModelUnzipper` rebutja les entrades que sortissin de l'emmagatzematge privat. Després, l'app és completament fora de línia. |
+| L'exportació d'àudio és un servei en primer pla de tipus `mediaProjection` | Obligatori des d'Android 14. L'inicia l'usuari, mostra una notificació visible i s'atura en acabar la locució: no és un grabador en segon pla. |
 | `launchMode="singleTask"` | Una nova compartició arriba per `onNewIntent()` en lloc d'apilar còpies de l'activitat. |
 | `configChanges` (rotació, teclat, uiMode…) | Evita recrear l'activitat i reinicialitzar el motor, causa típica de **lectures duplicades**. |
 | Deduplicació text + finestra de 3 s | Cobreix el reenviament de la mateixa `Intent` quan el sistema recrea l'activitat. |
 | `QUEUE_FLUSH` + `stop()` previ | Mai no queden locucions anteriors pendents. |
 | Text en cua si el motor encara **no ha respost** | Mentre el `OnInitListener` no s'ha executat, el text es queda en cua i es llegeix tot i que la compartició arribi abans que el motor: la lectura arrenca sola dins `OnInitListener`, sense interacció. |
 | Textos llargs dividits en locucions (`SpeechTextSplitter`) | Els motors TTS (p. ex. el de Google) rebutgen entrades masses grans amb `ERROR_INVALID_REQUEST (-8)`. Es divideix per frases en trossos de ≤1000 caràcters i s'encadenen amb `QUEUE_ADD` després del primer `QUEUE_FLUSH`. |
-| `shutdown()` només a `onDestroy()`; `stop()` a `onStop()` | Alliberament correcte i cap àudio en segon pla (no cal cap `Service`). |
+| `shutdown()` només a `onDestroy()`; `stop()` a `onStop()` | Alliberament correcte i cap àudio en segon pla, a part de la captura explícita d'exportació, que s'atura quan acaba la locució. |
 | `SharedTextExtractor` com a objecte pur | Testable a JVM sense Robolectric; aïlla el tractament d'intencions malformades (`ClassCastException` per extras no-String). |
 | UI amb vistes clàssiques + `findViewById` | Sense Compose ni ViewBinding: pila mínima, compilació ràpida, edició còmoda des de VS Code. |
 | `monochrome` a la icona adaptativa | Icones temàtiques d'Android 13+. |
@@ -608,6 +652,10 @@ Requisit previ: un dispositiu o emulator amb Android 7.0+ i un motor TTS instal�
 (**Ajustos → Idiomes → Sortida de text a veu**). Per provar el català cal un motor que
 l'ofereixi (p. ex. Google Text-to-Speech amb el paquet de veu `ca-ES` descarregat).
 
+Els casos 1-12 cobreixen el mode **text → veu**; els casos 13-15 el mode **veu → text**
+(cal el model de Vosk descarregat i, per al cas 14, un micròfon), el 16 el selector de veu i
+els casos 17-18 l'exportació d'àudio (Android 10+).
+
 | # | Cas | Acció | Resultat esperat |
 |---|---|---|---|
 | 1 | Obertura directa | `adb shell am start -n com.share2speech.debug/com.share2speech.MainActivity` o icona de l'inici | Indicador passa de *iniciant…* (groc) a **llest (ca-ES)** (verd). Cap lectura. |
@@ -622,6 +670,12 @@ l'ofereixi (p. ex. Google Text-to-Speech amb el paquet de veu `ca-ES` descarrega
 | 10 | Sense lectures duplicades | Compartir el mateix text dues vegades en menys de 3 s; girar el dispositiu mentre llegeix; prémer *Recent → tornar* | Una sola locució per compartició; la rotació no reinicia la lectura ni la duplica. |
 | 11 | Selector d'idioma de lectura | Obriu **Idioma de lectura** i trieu *Castellà*, *Anglès* i finalment *Automàtic* | L'etiqueta d'estat passa a `(es-ES)`, `(en-US)` i torna a `(ca-ES)` a l'instant, sense reiniciar l'app. Si el motor no té veu d'aquell idioma, es fa servir el següent candidat i apareix un avís. Forçant la parada i reencetant l'app, la tria es manté. |
 | 12 | Rellegir el text compartit | Compartir un text, prémer **Atura** i després **Llegeix** (o canviar la velocitat i tornar a llegir) | El text compartit ja és escrit al camp «Text a llegir» i es torna a llegir sencer, sense tornar a passar per l'aplicació d'origen. |
+| 13 | Descarregar el model de veu | Pestanya **Veu → text** → **Descarrega el model** (necessita internet una sola vegada) | La barra de progrés avança i al acabar l'estat passa a «Model de veu llest». El model (~42 MB) queda a l'emmagatzematge privat; amb el wifi desactivat la transcripció continua funcionant. |
+| 14 | Dictar amb el micròfon | Pestanya **Veu → text** → **Dicta**; la primera vegada es demana el permís `RECORD_AUDIO` | L'ona mostra el nivell real del micròfon, els resultats parcials apareixen mentre es parla i, en aturar, el text queda a la targeta «Text transcrit» amb les accions *Copia*, *Comparteix el text* i *Llegit en veu alta*. Sense permís, l'app avisa i no es penja. |
+| 15 | Transcriure un fitxer d'àudio compartit | Des d'un gravador: *Comparteix* → **Share2Speech** amb un `.m4a`/`.wav` | L'app s'obre a la pestanya **Veu → text** i transcriu el fitxer (decodificat a PCM mono de 16 kHz). Un fitxer no àudio o corrupte produeix un avís clar, sense crash. |
+| 16 | Selector de veu | A la pestanya **Text → veu**, obrir **Veu** i triar una veu concreta (i després *Veu predeterminada del motor*) | La veu canvia de seguida i la tria sobreviscu a un tancament forçat de l'app. |
+| 17 | Exportar l'àudio (API 29+) | Prem **Exporta àudio** i accepta el diàleg de captura de pantalla | Surt una notificació visible del servei de captura; en acabar la locució es desa un WAV a l'emmagatzematge privat i s'obre el menú Compartir amb el fitxer. Sense compartir-lo, el fitxer no surt del dispositiu. A Android 9 o anterior el botó no s'oferix. |
+| 18 | Rellegir la transcripció | A la pestanya **Veu → text**, prémer **Llegit en veu alta** sobre una transcripció | El text transcrit passa al motor TTS i es llegeix en veu alta (a la pestanya **Text → veu**). |
 
 Proves addicionals de regressió:
 
@@ -644,7 +698,9 @@ adb logcat -s MainActivity:V TtsManager:V
 | `ERROR: JAVA_HOME is set to an invalid directory` | JDK mal apuntat | Comproveu `java -version` i `JAVA_HOME` (§4.1). |
 | `SDK location not found` | Falta `local.properties` o `ANDROID_HOME` | §4.4 i §4.5. |
 | `Failed to find target with hash string 'android-35'` | Paquet d'SDK absent | `sdkmanager "platforms;android-35" "build-tools;35.0.0"`. |
-| L'aplicació no apareix a «Comparteix» | APK no instal·lat o filtre `text/plain` no coincideix | Reinstal·leu; a Android 11+ reinicieu el telèfon després d'instal·lar. |
+| L'aplicació no apareix a «Comparteix» | APK no instal·lat, o el filtre no coincideix (ni `text/plain` ni `audio/*`) | Reinstal·leu; a Android 11+ reinicieu el telèfon després d'instal·lar. |
+| El dictat no fa res o la targeta del model és buida | El model de Vosk encara no és descarregat | Pestanya **Veu → text** → **Descarrega el model** (~42 MB, una sola vegada). El permís del micròfon es demana al primer dictat. |
+| **Exporta àudio** no fa res | L'exportació requereix **Android 10 (API 29)** o superior | En versions anteriors el botó no s'oferix. |
 | Llegeix en castellà tot i tenir català | El motor no té el paquet de veu `ca-ES` | Ajustos → Sortida de text a veu → Idiomes → descarregar *Català*. |
 | No se sent res amb la música en curs | Volum del canal *Mèdia* | Pugeu el volum multimèdia; el motor usa `STREAM_MUSIC`. |
 | `INSTALL_FAILED_UPDATE_INCOMPATIBLE` | Keystore diferent de la instal·lació prèvia | `adb uninstall com.share2speech.debug` i torniu a instal·lar. |

@@ -59,7 +59,9 @@ class TextToSpeechManager(
     private val localeResolver: () -> Locale = { Locale.getDefault() },
     private val onStateChange: (EngineState) -> Unit = {},
     /** Etiqueta d'idioma desada per l'usuari ([SpeechLanguage.AUTO_TAG] = decideix l'app). */
-    initialPreferredTag: String = SpeechLanguage.AUTO_TAG
+    initialPreferredTag: String = SpeechLanguage.AUTO_TAG,
+    /** Nom de veu desat per l'usuari (`null` = veu predeterminada del motor). */
+    initialPreferredVoiceName: String? = null
 ) {
 
     /** Estat observable del motor, reflectit a la UI. */
@@ -76,6 +78,31 @@ class TextToSpeechManager(
 
     private val appContext: Context = context.applicationContext
     private val mainHandler = Handler(Looper.getMainLooper())
+
+    /**
+     * Observadors de la locució (per a la visualització d'onada i per aturar la captura
+     * d'àudio quan acaba). S'invocen sempre al fil principal.
+     */
+    private val speakingListeners = mutableListOf<(Boolean) -> Unit>()
+
+    /** Afegeix un observador de «està parlant». Es pot cridar abans d'inicialitzar. */
+    fun addSpeakingListener(listener: (Boolean) -> Unit) {
+        speakingListeners += listener
+    }
+
+    private fun publishSpeaking(speaking: Boolean) {
+        if (!alive) return
+        mainHandler.post {
+            if (!alive) return@post
+            speakingListeners.forEach {
+                try {
+                    it(speaking)
+                } catch (t: Throwable) {
+                    Log.w(TAG, "Un observador de locució ha fallat", t)
+                }
+            }
+        }
+    }
 
     private var tts: TextToSpeech? = null
     private var initialized = false
@@ -110,6 +137,13 @@ class TextToSpeechManager(
 
     /** Etiqueta d'idioma en vigor ([SpeechLanguage.AUTO_TAG] si l'usuari no n'ha triat cap). */
     var preferredTag: String = initialPreferredTag
+        private set
+
+    /**
+     * Nom de la veu triada per l'usuari (`null` = veu predeterminada del motor). Es
+     * re-aplica després de cada canvi d'idioma i en la inicialització.
+     */
+    var preferredVoiceName: String? = initialPreferredVoiceName
         private set
 
     private fun buildCandidateLocales(tag: String): List<Locale> =
@@ -257,6 +291,7 @@ class TextToSpeechManager(
         engineDetectedFlag = true
         appliedLocale = locale
         applySpeechParams()
+        if (!preferredVoiceName.isNullOrBlank()) applyVoiceByName(preferredVoiceName)
         installProgressListener()
         publishState(EngineState.Ready(locale))
         if (drainPendingText) {
@@ -289,7 +324,29 @@ class TextToSpeechManager(
         }
         // Una locució en curs no pot canviar de veu a mitja frase: primer s'atura.
         stop()
-        return applyLocaleResult(resolveLocale(), drainPendingText = false)
+        val result = applyLocaleResult(resolveLocale(), drainPendingText = false)
+        // La veu triada per l'usuari es torna a aplicar després del canvi d'idioma: si
+        // existeix per al nou idioma, s'aplica; si no, queda la predeterminada.
+        if (result != null && !preferredVoiceName.isNullOrBlank()) {
+            applyVoiceByName(preferredVoiceName)
+        }
+        return result
+    }
+
+    /**
+     * Desa la tria de veu de l'usuari i l'aplica de seguida.
+     *
+     * @return `true` si la veu s'ha aplicat o el motor encara inicialitza (la tria
+     * s'aplicarà a la inicialització); `false` si el motor no pot parlar.
+     */
+    fun applyPreferredVoice(name: String?): Boolean {
+        preferredVoiceName = name?.takeIf { it.isNotBlank() }
+        if (tts == null) return true // s'aplicarà a la inicialització
+        if (engineDetectedFlag == null) return true
+        if (!engineUsable) return false
+        stop()
+        return if (preferredVoiceName == null) applyDefaultVoice()
+        else applyVoiceByName(preferredVoiceName)
     }
 
     /**
@@ -374,19 +431,24 @@ class TextToSpeechManager(
 
     private fun installProgressListener() {
         tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-            override fun onStart(utteranceId: String?) = Unit
+            override fun onStart(utteranceId: String?) {
+                publishSpeaking(true)
+            }
 
             override fun onDone(utteranceId: String?) {
+                publishSpeaking(false)
                 if (alive) mainHandler.post { if (alive) onStateChange(currentUiState()) }
             }
 
             @Deprecated("Implementat per compatibilitat amb motors antics")
             override fun onError(utteranceId: String?) {
+                publishSpeaking(false)
                 if (alive) mainHandler.post { if (alive) onStateChange(currentUiState()) }
             }
 
             override fun onError(utteranceId: String?, errorCode: Int) {
                 Log.e(TAG, "Error de síntesi ($errorCode) en $utteranceId")
+                publishSpeaking(false)
                 if (alive) mainHandler.post { if (alive) onStateChange(currentUiState()) }
             }
         })
@@ -498,6 +560,79 @@ class TextToSpeechManager(
         }
     }
 
+    /**
+     * Veu instal·lada al dispositiu per al motor actual.
+     *
+     * @param name identificador de la veu (per guardar la tria a SharedPreferences).
+     * @param locale idioma de la veu.
+     * @param isDefault la veu és la predeterminada del motor per a aquest idioma.
+     */
+    data class VoiceOption(val name: String, val locale: Locale, val isDefault: Boolean)
+
+    /**
+     * Llista de veus disponibles del motor, ordenades per idioma i després per nom.
+     * Retorna una llista buida si el motor encara no està llest.
+     */
+    fun availableVoices(): List<VoiceOption> {
+        val engine = tts ?: return emptyList()
+        if (!engineUsable) return emptyList()
+        return try {
+            val defaultVoice = engine.voices?.firstOrNull { it.isNetworkConnectionRequired().not() }
+            engine.voices
+                ?.map { voice ->
+                    VoiceOption(
+                        name = voice.name ?: "",
+                        locale = voice.locale ?: appliedLocale ?: Locale.getDefault(),
+                        isDefault = defaultVoice != null && voice.name == defaultVoice.name
+                    )
+                }
+                ?.sortedWith(compareBy({ it.locale.toLanguageTag() }, { it.name }))
+                ?: emptyList()
+        } catch (t: Throwable) {
+            Log.w(TAG, "getVoices() no disponible", t)
+            emptyList()
+        }
+    }
+
+    /**
+     * Aplica una veu concreta (la tria de l'usuari). Si [name] és buit o la veu no
+     * existeix, torna a la veu predeterminada del motor.
+     *
+     * @return `true` si la veu s'ha aplicat (o hi ha una de predeterminada).
+     */
+    fun applyVoiceByName(name: String?): Boolean {
+        val engine = tts ?: return false
+        if (!engineUsable) return false
+        if (name.isNullOrBlank()) return applyDefaultVoice()
+        return try {
+            val voice = engine.voices?.firstOrNull { it.name == name }
+            if (voice == null) {
+                Log.w(TAG, "La veu '$name' ja no existeix: es torna a la predeterminada")
+                applyDefaultVoice()
+            } else {
+                engine.setVoice(voice) == TextToSpeech.SUCCESS
+            }
+        } catch (t: Throwable) {
+            Log.w(TAG, "setVoice($name) ha fallat", t)
+            false
+        }
+    }
+
+    private fun applyDefaultVoice(): Boolean {
+        val engine = tts ?: return false
+        return try {
+            // El motor no exposa «quina és la veu predeterminada»; triem la primera veu
+            // sense dependència de xarxa, que és la que el motor usa per defecte.
+            engine.voices
+                ?.firstOrNull { !it.isNetworkConnectionRequired }
+                ?.let { engine.setVoice(it) == TextToSpeech.SUCCESS }
+                ?: false
+        } catch (t: Throwable) {
+            Log.w(TAG, "applyDefaultVoice() ha fallat", t)
+            false
+        }
+    }
+
     /** Atura la locució actual i buida la cua. */
     fun stop() {
         pendingText = null
@@ -506,6 +641,7 @@ class TextToSpeechManager(
         } catch (t: Throwable) {
             Log.w(TAG, "Error en aturar", t)
         }
+        publishSpeaking(false)
     }
 
     val isSpeaking: Boolean

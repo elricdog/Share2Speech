@@ -1,8 +1,9 @@
 # Contributing to Share2Speech
 
 Thanks for taking an interest! Share2Speech is a deliberately small app, and most of its value
-is in what it does **not** do: no permissions, no network, no extra frameworks. Keeping it that
-way is the main rule of contributing.
+is in what it does **not** do: no tracking, no cloud, no extra frameworks. Everything — reading
+aloud and transcription — happens on the device. Keeping it that way is the main rule of
+contributing.
 
 ## Before you start
 
@@ -30,10 +31,10 @@ git checkout -b my-topic        # short, descriptive branch name
 Before opening a pull request, make sure:
 
 * [ ] `:app:assembleDebug` succeeds
-* [ ] `:app:testDebugUnitTest` succeeds (currently 24 tests)
+* [ ] `:app:testDebugUnitTest` succeeds (currently 33 tests)
 * [ ] `:app:lintDebug` has no errors
 * [ ] `:app:assembleRelease` succeeds (R8 + resource shrinking)
-* [ ] The 10 manual test cases still pass ([README.ca.md §9](README.ca.md#9-pla-de-proves-i-verificació))
+* [ ] The manual test cases still pass ([README.ca.md §9](README.ca.md#9-pla-de-proves-i-verificació), 18 cases)
 * [ ] `README.md` / `AI_PROJECT_CONTEXT.md` are updated when behaviour or architecture changed
 
 ## Invariants that must not break
@@ -47,12 +48,15 @@ looks (the full list, with details, is in [`AGENTS.md`](AGENTS.md) §2):
    long text are chained with `QUEUE_ADD`.
 3. No duplicate readings (`singleTask` + `configChanges` + the 3-second dedupe window).
 4. Language order `ca-ES` → `es-ES` → `en-US` → device locale → generic English.
-5. The shared text never leaves the device: no network, no analytics, no third-party services.
+5. The shared text never leaves the device: no analytics, no third-party services.
 6. The `<queries>` block for `android.intent.action.TTS_SERVICE` stays in the manifest.
 7. `shutdown()` only in `onDestroy()`, `stop()` in `onStop()`; no engine callback touches the UI
    after shutdown.
 8. Invalid input never crashes and always explains itself in the UI.
 9. No blocking work on the main thread.
+10. Speech-to-text is **100% on-device**: no audio, not even a fragment, is ever uploaded.
+11. The one-time Vosk model download is the **only** network use; `INTERNET` exists solely for it.
+12. Exported audio leaves the device **only** through an explicit user share.
 
 ## Style
 
@@ -62,8 +66,10 @@ looks (the full list, with details, is in [`AGENTS.md`](AGENTS.md) §2):
   add must also be translated in `res/values-en/strings.xml` and `res/values-es/strings.xml` —
   the three files must keep exactly the same keys, or `lintDebug` fails with `MissingTranslation`.
 * All new TTS behaviour goes in [`tts/TextToSpeechManager.kt`](app/src/main/java/com/share2speech/tts/TextToSpeechManager.kt);
+  all speech-recognition behaviour goes in [`stt/`](app/src/main/java/com/share2speech/stt/);
   `MainActivity` only wires view ↔ manager.
-* New pure logic goes in `util/` as an object/function testable on the JVM, **with tests**.
+* New pure logic goes in `util/` as an object/function testable on the JVM, **with tests**
+  (`PcmTools` and `WavFile` are the model to follow).
 * No `!!` on data coming from an `Intent`, the SDK or files.
 * No new dependencies unless the SDK/appcompat/material really can't do it, and then declare the
   version in [`gradle/libs.versions.toml`](gradle/libs.versions.toml) only.

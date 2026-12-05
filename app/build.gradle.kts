@@ -34,8 +34,8 @@ android {
         applicationId = "com.share2speech"
         minSdk = 24
         targetSdk = 35
-        versionCode = 2
-        versionName = "1.1.0"
+        versionCode = 3
+        versionName = "2.0.0"
         vectorDrawables.useSupportLibrary = true
     }
 
@@ -100,6 +100,8 @@ dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.appcompat)
     implementation(libs.material)
+    // RCP (speech-to-text al dispositiu): JNA es porta dins del propi AAR de Vosk.
+    implementation(libs.vosk.android)
 
     testImplementation(libs.junit)
 }

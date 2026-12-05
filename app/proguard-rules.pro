@@ -16,3 +16,16 @@
 -keepclassmembers class com.share2speech.tts.TextToSpeechManager {
     public *;
 }
+
+# Vosk carrega libvosk.so amb JNA i accedeix per reflexió a les classes JNI del
+# reconeixement de veu. Sense aquestes regles, R8 les podria esborrar o renomear.
+-keep class org.vosk.** { *; }
+-keep class com.sun.jna.** { *; }
+-keep class com.sun.jna.platform.** { *; }
+
+# JNA referencia classes de Java AWT (integració d'escriptori) que no existeixen a
+# Android. No s'usen mai: només cal silenciar l'avís de R8.
+-dontwarn java.awt.Component
+-dontwarn java.awt.GraphicsEnvironment
+-dontwarn java.awt.HeadlessException
+-dontwarn java.awt.Window

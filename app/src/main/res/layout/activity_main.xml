@@ -22,7 +22,19 @@
         app:title="@string/app_name"
         app:titleTextColor="@color/brand_on_primary" />
 
+    <com.google.android.material.tabs.TabLayout
+        android:id="@+id/tabs"
+        style="@style/Widget.Share2Speech.TabLayout"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="?attr/colorPrimary"
+        app:tabIndicatorColor="@color/brand_on_primary"
+        app:tabSelectedTextColor="@color/brand_on_primary"
+        app:tabTextColor="#B3FFFFFF" />
+
+    <!-- ============ Pestanya 1: Text → veu ============ -->
     <ScrollView
+        android:id="@+id/ttsPane"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
@@ -34,152 +46,427 @@
             android:orientation="vertical"
             android:padding="16dp">
 
-            <!-- ===== Estat del motor TextToSpeech ===== -->
-            <LinearLayout
+            <!-- ===== Estat del motor + onada ===== -->
+            <com.google.android.material.card.MaterialCardView
+                style="@style/Widget.Share2Speech.Card"
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:background="@drawable/bg_card"
-                android:gravity="center_vertical"
-                android:orientation="horizontal"
-                android:padding="12dp">
+                android:layout_height="wrap_content">
 
-                <View
-                    android:id="@+id/statusDot"
-                    android:layout_width="14dp"
-                    android:layout_height="14dp"
-                    android:background="@drawable/ic_status_dot"
-                    android:contentDescription="@string/cd_status_dot" />
-
-                <TextView
-                    android:id="@+id/statusText"
-                    android:layout_width="0dp"
+                <LinearLayout
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="10dp"
-                    android:layout_weight="1"
-                    android:textSize="15sp"
-                    tools:text="Motor de veu: llest (ca-ES)" />
-            </LinearLayout>
+                    android:orientation="vertical">
 
-            <!-- ===== Idioma de lectura ===== -->
-            <TextView
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <View
+                            android:id="@+id/statusDot"
+                            android:layout_width="14dp"
+                            android:layout_height="14dp"
+                            android:background="@drawable/ic_status_dot"
+                            android:contentDescription="@string/cd_status_dot" />
+
+                        <TextView
+                            android:id="@+id/statusText"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="10dp"
+                            android:layout_weight="1"
+                            android:textSize="15sp"
+                            tools:text="Motor de veu: llest (ca-ES)" />
+                    </LinearLayout>
+
+                    <com.share2speech.ui.WaveformView
+                        android:id="@+id/waveView"
+                        android:layout_width="match_parent"
+                        android:layout_height="56dp"
+                        android:layout_marginTop="12dp"
+                        android:contentDescription="@string/cd_waveform" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <!-- ===== Idioma i veu de lectura ===== -->
+            <com.google.android.material.card.MaterialCardView
+                style="@style/Widget.Share2Speech.Card"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="20dp"
-                android:text="@string/language_title"
-                android:textStyle="bold" />
+                android:layout_marginTop="12dp">
 
-            <Spinner
-                android:id="@+id/languageSpinner"
-                style="@style/Widget.AppCompat.Spinner.Underlined"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
-                android:contentDescription="@string/cd_language_spinner"
-                android:minHeight="48dp" />
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/language_title"
+                        android:textAppearance="@style/TextAppearance.Share2Speech.SectionTitle" />
+
+                    <Spinner
+                        android:id="@+id/languageSpinner"
+                        style="@style/Widget.AppCompat.Spinner.Underlined"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:contentDescription="@string/cd_language_spinner"
+                        android:minHeight="48dp" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="16dp"
+                        android:text="@string/voice_title"
+                        android:textAppearance="@style/TextAppearance.Share2Speech.SectionTitle" />
+
+                    <Spinner
+                        android:id="@+id/voiceSpinner"
+                        style="@style/Widget.AppCompat.Spinner.Underlined"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:contentDescription="@string/cd_voice_spinner"
+                        android:minHeight="48dp" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
 
             <!-- ===== Text rebut per Compartir ===== -->
-            <TextView
+            <com.google.android.material.card.MaterialCardView
+                style="@style/Widget.Share2Speech.Card"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="20dp"
-                android:text="@string/shared_text_title"
-                android:textStyle="bold" />
+                android:layout_marginTop="12dp">
 
-            <TextView
-                android:id="@+id/sharedText"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="6dp"
-                android:background="@drawable/bg_card"
-                android:minLines="2"
-                android:padding="12dp"
-                android:textColor="?android:attr/textColorSecondary"
-                android:textIsSelectable="true"
-                android:textSize="14sp"
-                tools:text="Text rebut des d'una altra aplicació" />
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/shared_text_title"
+                        android:textAppearance="@style/TextAppearance.Share2Speech.SectionTitle" />
+
+                    <TextView
+                        android:id="@+id/sharedText"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:minLines="2"
+                        android:textColor="?android:attr/textColorSecondary"
+                        android:textIsSelectable="true"
+                        android:textSize="14sp"
+                        tools:text="Text rebut des d'una altra aplicació" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
 
             <!-- ===== Text a llegir ===== -->
-            <TextView
+            <com.google.android.material.card.MaterialCardView
+                style="@style/Widget.Share2Speech.Card"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="20dp"
-                android:text="@string/input_text_title"
-                android:textStyle="bold" />
+                android:layout_marginTop="12dp">
 
-            <EditText
-                android:id="@+id/manualInput"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="6dp"
-                android:autofillHints=""
-                android:gravity="top|start"
-                android:hint="@string/hint_manual_text"
-                android:inputType="textMultiLine|textCapSentences"
-                android:minLines="3"
-                android:padding="12dp"
-                android:textSize="15sp" />
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical">
 
-            <!-- Botons: AppCompatButton evita el crash de MaterialButton amb temes no Material3 -->
-            <LinearLayout
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/input_text_title"
+                        android:textAppearance="@style/TextAppearance.Share2Speech.SectionTitle" />
+
+                    <EditText
+                        android:id="@+id/manualInput"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:autofillHints=""
+                        android:gravity="top|start"
+                        android:hint="@string/hint_manual_text"
+                        android:inputType="textMultiLine|textCapSentences"
+                        android:minLines="3"
+                        android:textSize="15sp" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:orientation="horizontal">
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/speakButton"
+                            style="@style/Widget.Share2Speech.Button"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="@string/action_speak" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/stopButton"
+                            style="@style/Widget.Share2Speech.Button.Outlined"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="8dp"
+                            android:layout_weight="1"
+                            android:text="@string/action_stop" />
+                    </LinearLayout>
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/exportAudioButton"
+                        style="@style/Widget.Share2Speech.Button.Outlined"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:text="@string/action_export_audio"
+                        app:icon="@drawable/ic_export" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <!-- ===== Velocitat i to ===== -->
+            <com.google.android.material.card.MaterialCardView
+                style="@style/Widget.Share2Speech.Card"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="12dp"
-                android:orientation="horizontal">
+                android:layout_marginBottom="8dp">
 
-                <androidx.appcompat.widget.AppCompatButton
-                    android:id="@+id/speakButton"
-                    style="@style/Widget.AppCompat.Button.Colored"
-                    android:layout_width="0dp"
+                <LinearLayout
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="@string/action_speak" />
+                    android:orientation="vertical">
 
-                <androidx.appcompat.widget.AppCompatButton
-                    android:id="@+id/stopButton"
-                    style="@style/Widget.AppCompat.Button.Borderless.Colored"
-                    android:layout_width="0dp"
+                    <TextView
+                        android:id="@+id/rateLabel"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:textAppearance="@style/TextAppearance.Share2Speech.SectionTitle"
+                        tools:text="Velocitat: 1.00×" />
+
+                    <!-- value 0.5 .. 2.0 (pas 0.01) -->
+                    <com.google.android.material.slider.Slider
+                        android:id="@+id/rateSeek"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:stepSize="0.01"
+                        android:value="1.0"
+                        android:valueFrom="0.5"
+                        android:valueTo="2.0" />
+
+                    <TextView
+                        android:id="@+id/pitchLabel"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:textAppearance="@style/TextAppearance.Share2Speech.SectionTitle"
+                        tools:text="To: 1.00" />
+
+                    <!-- value 0.0 .. 2.0 (pas 0.05) -->
+                    <com.google.android.material.slider.Slider
+                        android:id="@+id/pitchSeek"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:stepSize="0.05"
+                        android:value="1.0"
+                        android:valueFrom="0.0"
+                        android:valueTo="2.0" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+        </LinearLayout>
+    </ScrollView>
+
+    <!-- ============ Pestanya 2: Veu → text ============ -->
+    <ScrollView
+        android:id="@+id/sttPane"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:fillViewport="true"
+        android:visibility="gone">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="16dp">
+
+            <!-- ===== Estat del model ===== -->
+            <com.google.android.material.card.MaterialCardView
+                style="@style/Widget.Share2Speech.Card"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="8dp"
-                    android:layout_weight="1"
-                    android:text="@string/action_stop" />
-            </LinearLayout>
+                    android:orientation="vertical">
 
-            <!-- ===== Velocitat ===== -->
-            <TextView
-                android:id="@+id/rateLabel"
+                    <TextView
+                        android:id="@+id/sttModelStatus"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:textAppearance="@style/TextAppearance.Share2Speech.SectionTitle"
+                        tools:text="Model de veu llest: tot es transcriu al dispositiu." />
+
+                    <com.google.android.material.progressindicator.LinearProgressIndicator
+                        android:id="@+id/sttModelProgress"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:visibility="gone" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/sttDownloadButton"
+                        style="@style/Widget.Share2Speech.Button"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:text="@string/action_stt_download" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:text="@string/stt_model_hint"
+                        android:textColor="?android:attr/textColorSecondary"
+                        android:textSize="12sp" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <!-- ===== Dictat amb micròfon ===== -->
+            <com.google.android.material.card.MaterialCardView
+                style="@style/Widget.Share2Speech.Card"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="24dp"
-                android:textStyle="bold"
-                tools:text="Velocitat: 1.00×" />
+                android:layout_marginTop="12dp">
 
-            <!-- max=150 -> valor = 0.5 + progress/100  (rang 0.50x .. 2.00x) -->
-            <SeekBar
-                android:id="@+id/rateSeek"
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/action_stt_mic_start"
+                        android:textAppearance="@style/TextAppearance.Share2Speech.SectionTitle" />
+
+                    <com.share2speech.ui.WaveformView
+                        android:id="@+id/sttWaveView"
+                        android:layout_width="match_parent"
+                        android:layout_height="56dp"
+                        android:layout_marginTop="8dp"
+                        android:contentDescription="@string/cd_waveform" />
+
+                    <TextView
+                        android:id="@+id/sttListeningHint"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:textColor="?android:attr/textColorSecondary"
+                        android:textSize="13sp"
+                        android:visibility="gone"
+                        tools:text="Escoltant… parlau en català." />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:orientation="horizontal">
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/sttMicButton"
+                            style="@style/Widget.Share2Speech.Button"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:enabled="false"
+                            android:text="@string/action_stt_mic_start" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/sttPickFileButton"
+                            style="@style/Widget.Share2Speech.Button.Outlined"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="8dp"
+                            android:layout_weight="1"
+                            android:enabled="false"
+                            android:text="@string/action_stt_pick_file" />
+                    </LinearLayout>
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <!-- ===== Text transcrit ===== -->
+            <com.google.android.material.card.MaterialCardView
+                style="@style/Widget.Share2Speech.Card"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:max="150"
-                android:progress="50" />
+                android:layout_marginTop="12dp"
+                android:layout_marginBottom="8dp">
 
-            <!-- ===== To ===== -->
-            <TextView
-                android:id="@+id/pitchLabel"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="16dp"
-                android:textStyle="bold"
-                tools:text="To: 1.00" />
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical">
 
-            <!-- max=200 -> valor = 0.0 + progress/100  (rang 0.00 .. 2.00) -->
-            <SeekBar
-                android:id="@+id/pitchSeek"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:max="200"
-                android:progress="100" />
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/stt_transcript_title"
+                        android:textAppearance="@style/TextAppearance.Share2Speech.SectionTitle" />
 
+                    <TextView
+                        android:id="@+id/sttTranscript"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:minLines="3"
+                        android:text="@string/stt_transcript_empty"
+                        android:textColor="?android:attr/textColorSecondary"
+                        android:textIsSelectable="true"
+                        android:textSize="15sp" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:orientation="horizontal">
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/sttCopyButton"
+                            style="@style/Widget.Share2Speech.Button.Text"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="@string/action_stt_copy" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/sttShareButton"
+                            style="@style/Widget.Share2Speech.Button.Text"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="@string/action_stt_share" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/sttReadButton"
+                            style="@style/Widget.Share2Speech.Button.Text"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="@string/action_stt_read" />
+                    </LinearLayout>
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
         </LinearLayout>
     </ScrollView>
 </LinearLayout>

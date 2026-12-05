@@ -12,15 +12,25 @@ aquest repositori. Llegeix-lo sencer abans de tocar res.
 
 ## 1. Què és aquest projecte
 
-Aplicació Android nativa en Kotlin que rep text per `Intent.ACTION_SEND` (`text/plain`)
-el llegeix en veu alta amb `android.speech.tts.TextToSpeech`.
+Aplicació Android nativa en Kotlin amb **dues pestanyes (dos modes)**:
+
+1. **Text → veu**: rep text per `Intent.ACTION_SEND` (`text/plain`) i el llegeix en veu alta
+   amb `android.speech.tts.TextToSpeech`.
+2. **Veu → text**: rep un fitxer d'àudio (`ACTION_SEND` amb `audio/*`) o graba del micròfon i el
+   transcriu **al dispositiu** amb Vosk. A més, la locució es pot exportar com a WAV (API 29+)
+   i l'usuari pot triar la veu concreta del motor.
 
 - Punt d'entrada únic: [`app/src/main/java/com/share2speech/MainActivity.kt`](app/src/main/java/com/share2speech/MainActivity.kt)
 - Capa de veu (l'únic lloc on hi ha `TextToSpeech`): [`app/src/main/java/com/share2speech/tts/TextToSpeechManager.kt`](app/src/main/java/com/share2speech/tts/TextToSpeechManager.kt)
+- Captura d'àudio per a l'exportació WAV: [`app/src/main/java/com/share2speech/tts/AudioCaptureService.kt`](app/src/main/java/com/share2speech/tts/AudioCaptureService.kt)
+- Reconeixement de veu al dispositiu: [`app/src/main/java/com/share2speech/stt/`](app/src/main/java/com/share2speech/stt/) (`VoskModelDownloader`, `ModelUnzipper`, `AudioFileDecoder`, `OnDeviceTranscriber`)
 - Interpretació d'intencions (nucli pur, testejable): [`app/src/main/java/com/share2speech/util/SharedTextExtractor.kt`](app/src/main/java/com/share2speech/util/SharedTextExtractor.kt)
 - Idioma de lectura (nucli pur, testejable): [`app/src/main/java/com/share2speech/util/SpeechLanguage.kt`](app/src/main/java/com/share2speech/util/SpeechLanguage.kt)
+- PCM i WAV (nuclis purs, testejables): [`util/PcmTools.kt`](app/src/main/java/com/share2speech/util/PcmTools.kt) i [`util/WavFile.kt`](app/src/main/java/com/share2speech/util/WavFile.kt)
+- Ona visual: [`app/src/main/java/com/share2speech/ui/WaveformView.kt`](app/src/main/java/com/share2speech/ui/WaveformView.kt)
 - Textos de la UI en tres idiomes: [`res/values/strings.xml`](app/src/main/res/values/strings.xml) (català, per defecte), [`values-en`](app/src/main/res/values-en/strings.xml) i [`values-es`](app/src/main/res/values-es/strings.xml)
 - Versions centralitzades a [`gradle/libs.versions.toml`](gradle/libs.versions.toml)
+- Versió actual: **2.0.0** (detall a [`CHANGELOG.md`](CHANGELOG.md))
 
 ## 2. Invariants del projecte (NO trencar mai)
 
@@ -45,8 +55,10 @@ Aquests comportaments són la raó de ser de l'app. Si un canvi en trenca un, el
    idioma al davant amb el selector («Automàtic» = la cadena exacta de sempre); el selector
    **afegeix** un candidat, mai no n'elimina. La tria es desa a `SharedPreferences` i
    `applyPreferredLanguage()` **mai** no pot descartar el `pendingText` d'una compartició.
-5. **El text compartit no surt del dispositiu**: no afegiu xarxa, analítica, `HttpURLConnection`,
-   serveis de tercers ni `Firebase`. Cap `<uses-permission>` nou sense justificació escrita.
+5. **El text compartit no surt del dispositiu**: no afegiu analítica, serveis de tercers ni
+   `Firebase`. Cap `<uses-permission>` nou sense justificació escrita a
+   `AI_PROJECT_CONTEXT.md` §9.1. L'única sortida permesa és una compartició explícita de
+   l'usuari (text o WAV exportat).
 6. **Visibilitat TTS**: el manifest ha de conservar el bloc `<queries>` amb
    `android.intent.action.TTS_SERVICE`. Sense això, l'app no funciona a Android 11+.
 7. **Alliberament**: `TextToSpeech.shutdown()` només a `onDestroy()`; `stop()` a `onStop()`.
@@ -59,13 +71,28 @@ Aquests comportaments són la raó de ser de l'app. Si un canvi en trenca un, el
 10. **Text compartit visible i rellegible**: tot text vàlid que arriba per `ACTION_SEND`
     s'escriu també al camp «Text a llegir», perquè l'usuari el pugui tornar a sentir sense
     compartir-lo de nou.
-11. **Interfície en tres idiomes**: `res/values/strings.xml` (català, per defecte),
-    `res/values-en/` i `res/values-es/` han de contenir **exactament** les mateixes claus.
-    Si afegiu o canvieu una cadena d'un fitxer, canvieu les tres.
+11. **Interfície en tres idiomes, sincronitzades**: `res/values/strings.xml` (català, per
+    defecte), `res/values-en/` i `res/values-es/` han de contenir **exactament** les mateixes
+    claus — **73 cadascuna a la v2.0.0**. Si afegiu o canvieu una cadena d'un fitxer, canvieu
+    les tres, i cap cadena nova es declara dins `.kt` o dels layouts. `lintDebug` ho vigila
+    (`MissingTranslation`/`ExtraTranslation`).
 12. **Barra d'aplicació dins del layout**: el tema és `NoActionBar` i la barra és un `Toolbar`
     de `activity_main.xml` amb `fitsSystemWindows` a l'arrel. No la torneu a una `ActionBar`
     d'AppCompat: a Android 15 (targetSdk 35, finestra d'extrem a extrem) tornaria a tapar la
     targeta d'estat.
+13. **El reconeixement de veu és 100% al dispositiu**: cap àudio, ni tan sols un fragment, es pot
+    pujar a cap servidor. Tot el que passa per `stt/` (micròfon, fitxers compartits, mostres PCM)
+    es transcriu amb Vosk al telèfon. Cap STT al núvol, cap `SpeechRecognizer` de tercers, cap
+    URL d'àudio.
+14. **La descàrrega del model Vosk és l'ÚNICA xarxa del projecte**: el permís `INTERNET` existeix
+    només perquè el `DownloadManager` del sistema obtingui `vosk-model-small-ca-0.4` (~42 MB,
+    una sola vegada, a petició de l'usuari). No afegiu cap altre ús: cap client HTTP propi, cap
+    analítica, cap comprovació de versions en línia, cap crida a `HttpURLConnection`,
+    `OkHttp` ni `WebView`.
+15. **L'àudio exportat només surt si l'usuari el comparteix**: el WAV s'escriu a
+    l'emmagatzematge privat i es fa visible exclusivament pel `FileProvider` amb
+    `grantUriPermissions`. Mai no el moveu a l'emmagatzematge compartit, mai no l'envieu a cap
+    lloc i mai no arrenqueu `AudioCaptureService` sense una acció explícita de l'usuari.
 
 ## 3. Regles de codi
 
@@ -77,10 +104,11 @@ Aquests comportaments són la raó de ser de l'app. Si un canvi en trenca un, el
 - **No introduïu Compose, Hilt, Room, Koin ni Coroutines** sense una raó funcional
   escrita a `AI_PROJECT_CONTEXT.md`. La UI és de vistes clàssiques amb `findViewById` a
   propòsit.
-- Separiu UI i lògica: qualsevol novetat de TextToSpeech va a `TextToSpeechManager`;
-  `MainActivity` només enllaça vista ↔ gestor.
+- Separiu UI i lògica: qualsevol novetat de TextToSpeech va a `TextToSpeechManager`; tot el que
+  és reconeixement de veu va a `stt/`; `MainActivity` només enllaça vista ↔ gestor.
 - No dupliqueu lògica: si necessiteu interpretar intencions fora de `MainActivity`,
-  amplieu `SharedTextExtractor` (i els seus tests).
+  amplieu `SharedTextExtractor` (i els seus tests). La conversió de mostres i d'escriptura de
+  WAV viu a `util/PcmTools` i `util/WavFile`, mai duplicada als llocs que les usen.
 - Cap `!!` sobre dades que vinguin d'un `Intent`, de l'SDK o de fitxers.
 - Cap recurs dur (cadenes, colors, mides) dins de `.kt` o de layouts: useu
   `res/values/strings.xml` (i els seus `values-en` / `values-es`) i `colors.xml`.
@@ -135,16 +163,20 @@ Aquests comportaments són la raó de ser de l'app. Si un canvi en trenca un, el
 
 ## 6. Proves
 
-- Proves unitàries existents (JUnit 4 pla, sense Robolectric), 24 en total:
+- Proves unitàries existents (JUnit 4 pla, sense Robolectric), **33 en total**:
   [`SharedTextExtractorTest.kt`](app/src/test/java/com/share2speech/util/SharedTextExtractorTest.kt) (7),
-  [`SpeechTextSplitterTest.kt`](app/src/test/java/com/share2speech/util/SpeechTextSplitterTest.kt) (7) i
-  [`SpeechLanguageTest.kt`](app/src/test/java/com/share2speech/util/SpeechLanguageTest.kt) (10).
-- Si afegiu comportament a `SharedTextExtractor`, a `SpeechTextSplitter` o a `SpeechLanguage`,
-  afegiu-hi proves.
+  [`SpeechTextSplitterTest.kt`](app/src/test/java/com/share2speech/util/SpeechTextSplitterTest.kt) (7),
+  [`SpeechLanguageTest.kt`](app/src/test/java/com/share2speech/util/SpeechLanguageTest.kt) (10),
+  [`PcmToolsTest.kt`](app/src/test/java/com/share2speech/util/PcmToolsTest.kt) (7) i
+  [`WavFileTest.kt`](app/src/test/java/com/share2speech/util/WavFileTest.kt) (2).
+- Si afegiu comportament a `SharedTextExtractor`, a `SpeechTextSplitter`, a `SpeechLanguage`,
+  a `PcmTools` o a `WavFile`, afegiu-hi proves.
 - Si afegiu lògica nova, poseu-la en un objecte/funció **pura** perquè sigui testejable a JVM
   sense emulador.
-- El pla de proves manual de 10 casos és la secció 9 del `README.md`; cal verificar-lo després
-  de canvis que afecten intencions, idioma o cicle de vida.
+- El pla de proves manual de 18 casos és la secció 9 del
+  [`README.ca.md`](README.ca.md) (1-12 text → veu, 13-15 veu → text, 16 veu, 17-18 exportació);
+  cal verificar-lo després de canvis que afecten intencions, idioma, cicle de vida,
+  transcripció o exportació d'àudio.
 
 ## 7. Qualitat i estil
 
@@ -156,11 +188,17 @@ Aquests comportaments són la raó de ser de l'app. Si un canvi en trenca un, el
 
 ## 8. Límits
 
-- No obriu cap connexió de xarxa ni envieu mostres de text a serveis externs.
-- No demaneu permisos «per si de cas» (`INTERNET`, `READ_EXTERNAL_STORAGE`,
-  `QUERY_ALL_PACKAGES`, `FOREGROUND_SERVICE`…).
-- No introduïu `Service` en segon pla sense una decisió escrita a
-  `AI_PROJECT_CONTEXT.md`: l'app actualment atura la locució a `onStop()` a propòsit.
+- No obriu cap connexió de xarxa amb codi propi i no envieu mostres de text ni d'àudio a
+  serveis externs. L'única xarxa del projecte és la descàrrega puntual del model de Vosk feta
+  pel `DownloadManager` del sistema (invariant 14).
+- No afegiu permisos «per si de cas» (`READ_EXTERNAL_STORAGE`, `QUERY_ALL_PACKAGES`,
+  `ACCESS_FINE_LOCATION`…). Els cinc que hi ha (`RECORD_AUDIO`, `POST_NOTIFICATIONS`,
+  `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MEDIA_PROJECTION`, `INTERNET`) ja estan justificats
+  a `AI_PROJECT_CONTEXT.md` §9.1: qualsevol permís **nou** cal justificar-lo allà abans.
+- No introduïu cap `Service` en segon pla sense una decisió escrita a
+  `AI_PROJECT_CONTEXT.md`. L'únic servei permès és `AudioCaptureService` (primer pla,
+  `mediaProjection`, iniciat per l'usuari i aturat en acabar la locució); la locució s'atura a
+  `onStop()` a propòsit.
 - No modifiqueu aquests fitxers fora de l'abast d'una petició explícita:
   `gradle/wrapper/gradle-wrapper.jar`, `gradlew`, `gradlew.bat`.
 
@@ -171,5 +209,6 @@ Aquests comportaments són la raó de ser de l'app. Si un canvi en trenca un, el
 - [ ] `:app:lintDebug` sense errors (avisos justificats)
 - [ ] `:app:assembleRelease` correcte (R8 + shrinkResources)
 - [ ] Lectura automàtica i sense duplicats verificada (casos 1-12 del README.ca.md §9)
+- [ ] Transcripció al dispositiu i exportació d'àudio verificades (casos 13-18 del README.ca.md §9)
 - [ ] `README.md` i `AI_PROJECT_CONTEXT.md` actualitzats
-- [ ] Cap dependència ni permís nou no justificat
+- [ ] Cap dependència ni permís nou no justificat (i els tres `strings.xml` sincronitzats)

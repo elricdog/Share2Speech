@@ -44,4 +44,58 @@
     <!-- Accessibilitat -->
     <string name="cd_status_dot">Indicador cromàtic de l\'estat del motor</string>
     <string name="cd_language_spinner">Selector de l\'idioma de lectura</string>
+
+    <!-- Pestanyes -->
+    <string name="tab_text_to_speech">Text → veu</string>
+    <string name="tab_speech_to_text">Veu → text</string>
+
+    <!-- Veus (selector de veu TTS) -->
+    <string name="voice_title">Veu</string>
+    <string name="voice_default">Veu predeterminada del motor</string>
+    <string name="cd_voice_spinner">Selector de veu del motor</string>
+
+    <!-- Exportació d\'àudio -->
+    <string name="action_export_audio">Exporta l\'àudio</string>
+    <string name="capture_channel_name">Captura d\'àudio</string>
+    <string name="capture_channel_description">Servei que desa la locució com a fitxer d\'àudio mentre l\'exporteu.</string>
+    <string name="capture_notification_title">Share2Speech està capturant l\'àudio</string>
+    <string name="capture_notification_text">Torneu a Share2Speech per finalitzar l\'exportació.</string>
+    <string name="msg_export_unsupported">L\'exportació d\'àudio requereix Android 10 o superior.</string>
+    <string name="msg_export_started">Capturant… prem «Atura» quan hagi acabat de llegir.</string>
+    <string name="msg_export_done">Àudio desat. Ara el podeu compartir o desar.</string>
+    <string name="msg_export_failed">No s\'ha pogut capturar l\'àudio.</string>
+    <string name="msg_export_share_title">Compartir àudio</string>
+    <string name="action_export_save">Desa a Descàrregues</string>
+    <string name="action_export_share">Compartir</string>
+    <string name="msg_export_saved">Àudio desat a Descàrregues.</string>
+    <string name="msg_export_save_failed">No s\'ha pogut desar el fitxer.</string>
+
+    <!-- Mode veu → text (Vosk) -->
+    <string name="stt_model_description">Model de veu en català per al reconeixement local (Vosk, ~42 MB)</string>
+    <string name="stt_status_missing">Cal descarregar el model de veu (gratuït, ~42 MB, una sola vegada).</string>
+    <string name="stt_status_downloading">Descarregant el model… %1$d%%</string>
+    <string name="stt_status_ready">Model de veu llest: tot es transcriu al dispositiu.</string>
+    <string name="stt_status_loading">Carregant el model…</string>
+    <string name="action_stt_download">Descarrega el model</string>
+    <string name="action_stt_mic_start">Dictat</string>
+    <string name="action_stt_mic_stop">Atura el dictat</string>
+    <string name="action_stt_pick_file">Transcriu un fitxer…</string>
+    <string name="stt_transcript_title">Text transcrit</string>
+    <string name="stt_transcript_empty">Encara no hi ha text transcrit. Dicteu amb el micròfon o transcriu un fitxer d\'àudio.</string>
+    <string name="stt_listening">Escoltant… parlau en català.</string>
+    <string name="stt_model_hint">Model Vosk de català (vosk-model-small-ca), Apache 2.0.</string>
+    <string name="action_stt_copy">Copia</string>
+    <string name="action_stt_share">Comparteix el text</string>
+    <string name="action_stt_read">Llegeix en veu alta</string>
+    <string name="msg_stt_copied">Text copiat al porta-retalls.</string>
+    <string name="msg_stt_model_missing">El model de veu encara no està descarregat.</string>
+    <string name="msg_stt_model_corrupt">El model de veu és corrupte: torneu-lo a descarregar.</string>
+    <string name="msg_stt_download_failed">Ha fallat la descàrrega del model. Comproveu la connexió i torneu-ho a provar.</string>
+    <string name="msg_stt_download_unavailable">El sistema no pot descarregar el model ara mateix.</string>
+    <string name="msg_stt_mic_unavailable">El micròfon no està disponible o el permís ha estat denegat.</string>
+    <string name="msg_stt_audio_unreadable">No s\'ha pogut llegir el fitxer d\'àudio.</string>
+    <string name="msg_stt_no_speech">No s\'ha detectat veu al fitxer.</string>
+    <string name="msg_stt_recognition_failed">El reconeixement ha fallat. Progueu-ho de nou.</string>
+    <string name="msg_stt_shared_audio">Àudio rebut: transcrivint…</string>
+    <string name="cd_waveform">Onada de veu</string>
 </resources>

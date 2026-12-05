@@ -5,9 +5,10 @@ body:
   - type: markdown
     attributes:
       value: |
-        Share2Speech is intentionally tiny: **no permissions, no network, no extra frameworks**.
-        Proposals that would break that are usually declined — but tell us the *problem* you have
-        and we can think together about a local-only way to solve it.
+        Share2Speech is intentionally tiny: **everything runs on-device, no tracking, no cloud
+        services, no extra frameworks**. Proposals that would break that are usually declined —
+        but tell us the *problem* you have and we can think together about a local-only way to
+        solve it.
 
   - type: textarea
     id: problem

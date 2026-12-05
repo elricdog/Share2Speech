@@ -8,6 +8,49 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 _Nothing pending._
 
+## [2.0.0] - 2026-12-05
+
+### Added
+- **Voice → text (speech-to-text), 100% on-device**: a second tab runs the inverse of the app.
+  Audio can arrive in two ways — shared from any app (`ACTION_SEND` with an `audio/*` mimetype) or
+  recorded live with the **Dictate** microphone button. Transcribed text can be copied, shared or
+  read aloud with the TTS engine.
+- **Vosk** (`com.alphacephei:vosk-android:0.3.47`, Apache 2.0) with the Catalan small model
+  (`vosk-model-small-ca-0.4`, ~42 MB, Apache 2.0): the best free on-device option for Catalan.
+  The model is downloaded once through the system `DownloadManager`, unpacked with a traversal
+  guard and cached in private storage. Nothing is ever sent to the network for transcription.
+- `stt/` package: `VoskModelDownloader` (download + progress + completion), `ModelUnzipper`,
+  `AudioFileDecoder` (`MediaExtractor`/`MediaCodec` → mono 16 kHz PCM) and `OnDeviceTranscriber`
+  (model/recognizer lifecycle, microphone streaming with partial results).
+- **Audio export**: the *Export audio* button captures the TTS voice output with
+  `MediaProjection` + `AudioPlaybackCaptureConfiguration` (API 29+) in a foreground service
+  (`AudioCaptureService`, type `mediaProjection`), saves a WAV and offers it through the system
+  share sheet. The captured audio leaves the device only when the user shares it explicitly.
+- **Voice selector**: a spinner lists the engine's available voices (non-network first); the
+  choice is persisted in `SharedPreferences` and re-applied on start.
+- **Modern UI**: Material 3 cards and tabs (*Text → voice* / *Voice → text*), sliders for speed
+  and pitch, and an animated `WaveformView` that visualises speech while reading and shows the
+  real RMS level while dictating.
+- New permissions, each justified in the manifest: `RECORD_AUDIO` (dictation), `POST_NOTIFICATIONS`
+  (capture service notification), `FOREGROUND_SERVICE` + `FOREGROUND_SERVICE_MEDIA_PROJECTION`
+  (audio capture) and `INTERNET` (only to download the Vosk model; transcription is offline).
+- 9 more JVM unit tests (`PcmToolsTest`, `WavFileTest`): 33 in total.
+
+### Changed
+- `PcmTools` reads and writes PCM 16-bit **little-endian** (the WAV standard and what
+  `MediaCodec` produces); the previous big-endian assumption corrupted resampled audio.
+- `WavFile` writes the `fmt` chunk fields as 16-bit entries (the previous 32-bit writes produced
+  an invalid header that players rejected).
+- The transcription engine feeds the recognizer in 0.5-second chunks and accumulates every
+  closed fragment, which is the pattern Vosk handles most reliably.
+
+### Fixed
+- `AudioCaptureService` now calls `startForeground()` before anything else, as Android 14+
+  requires after `startForegroundService()`; the previous order crashed with
+  `ForegroundServiceDidNotStartInTimeException`.
+- `AudioFileDecoder` uses the codec **output** format's sample rate, not the input track's, so
+  resampled decodes are fed to Vosk at the correct rate.
+
 ## [1.1.0] - 2026-12-04
 
 ### Added
@@ -72,5 +115,7 @@ First public release.
 - Documentation examples used the wrong extra key (`android.intent.extra.text`); the correct key
   `android.intent.extra.TEXT` is now used everywhere.
 
-[Unreleased]: https://github.com/elricdog/Share2Speech/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/elricdog/Share2Speech/compare/v2.0.0...HEAD
+[2.0.0]: https://github.com/elricdog/Share2Speech/releases/tag/v2.0.0
+[1.1.0]: https://github.com/elricdog/Share2Speech/releases/tag/v1.1.0
 [1.0.0]: https://github.com/elricdog/Share2Speech/releases/tag/v1.0.0

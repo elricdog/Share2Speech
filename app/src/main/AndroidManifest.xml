@@ -11,14 +11,32 @@
         <intent>
             <action android:name="android.intent.action.TTS_SERVICE" />
         </intent>
+        <!-- El DownloadManager (descàrrega del model de veu) necessita veure el seu
+             propi proveïdor de descàrregues a Android 11+. -->
+        <provider android:authorities="com.android.providers.downloads" />
+        <provider android:authorities="com.android.providers.downloads.ui" />
     </queries>
 
     <!--
-        Cap permís declarat a propòsit:
-        - TextToSpeech no requereix cap permís (s'executa dins del procés del motor).
-        - No accedim a emmagatzematge, contactes, xarxa ni micròfon.
-        - El text compartit mai no surt del dispositiu.
+        Permisos de la v2.0.0 (justificació escrita a AI_PROJECT_CONTEXT.md §9.1):
+        - RECORD_AUDIO: només per al mode «veu → text» (dictat amb el micròfon). L'àudio
+          es transcriu localment amb Vosk i no surt del dispositiu.
+        - POST_NOTIFICATIONS: per mostrar la notificació del foreground service de
+          captura d'àudio a Android 13+. Es demana en temps d'execució només quan l'usuari
+          fa servir l'exportació d'àudio.
+        - FOREGROUND_SERVICE + FOREGROUND_SERVICE_MEDIA_PROJECTION: el servei de captura
+          d'àudio (exportació WAV) és un foreground service amb tipus mediaProjection,
+          requisit d'Android 14+.
+        - INTERNET: ÚNICAMENT per descarregar el model de veu (Vosk català, ~42 MB) amb
+          el DownloadManager del sistema, que requereix aquest permís al procés de l'app
+          per consultar l'estat de la descàrrega. Cap altra crida de xarxa: el text i
+          l'àudio compartits mai no surten del dispositiu i el reconeixement és 100% local.
     -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
+    <uses-permission android:name="android.permission.INTERNET" />
 
     <application
         android:allowBackup="true"
@@ -41,13 +59,43 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
-            <!-- Destinació de "Comparteix" per a text pla -->
+            <!--
+                Destinació de «Comparteix»:
+                - text/plain  -> mode text → veu (lectura automàtica).
+                - audio/*     -> mode veu → text (transcripció amb Vosk al dispositiu).
+            -->
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="text/plain" />
             </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="audio/*" />
+            </intent-filter>
         </activity>
+
+        <!--
+            Servei de captura d'àudio per exportar la locució com a WAV.
+            Foreground service amb tipus mediaProjection (obligatori a Android 14+).
+            NO és un servei en segon pla: només viu mentre l'usuari exporta àudio.
+        -->
+        <service
+            android:name=".tts.AudioCaptureService"
+            android:exported="false"
+            android:foregroundServiceType="mediaProjection" />
+
+        <!-- Compartir les captures WAV amb altres aplicacions (FileProvider). -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
     </application>
 
 </manifest>

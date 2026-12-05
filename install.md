@@ -7,8 +7,12 @@ or root.
 - Requires **Android 7.0 (API 24)** or newer, on phones and tablets.
 - Requires a **text-to-speech engine** on the device. Almost every phone ships one
   (usually *Google Text-to-speech*); see [Checking the engine](#checking-the-engine).
-- The app requests **no permissions at all**. If a system dialog offers to grant one, something
-  is wrong with the file you downloaded.
+- **Text → voice needs no internet at all.** The *Voice → text* tab (speech-to-text) asks for a
+  **one-time download of the Catalan recognition model, about 42 MB** — see
+  [Setting up voice → text](#setting-up-voice--text). Everything after that download is offline.
+- The app asks for **few permissions, each for one job**: the microphone (only when you first
+  dictate), a notification and audio capture (only when you export audio). Nothing is ever
+  uploaded; see [Privacy](#privacy).
 
 ## 1. Download the APK
 
@@ -63,8 +67,39 @@ Because the app is signed with the same key, no uninstall is needed.
 4. Want a different voice language? Use **Reading language**: *Automatic* keeps the built-in
    order, or pick Catalan, Spanish or English. The choice is saved and used from then on — it
    does not change the language of the interface, only the voice.
+5. Want a specific voice instead of the engine's default? Use **Voice**: the list shows the
+   voices the engine offers (network voices last). The choice is saved too.
+6. Want to keep what was read? Tap **Export audio** (Android 10 and newer) and approve the
+   capture prompt: the app records the reading and then offers the WAV file through the system
+   share sheet.
 
-## 4. Checking the engine
+## 4. Setting up voice → text
+
+The second tab, **Voice → text**, transcribes Catalan audio **on your phone** — nothing is
+uploaded. It works in two ways:
+
+- **Share an audio file**: from any recorder or voice-memo app, choose *Share → Share2Speech*
+  with an audio file and it gets transcribed.
+- **Dictate**: tap **Dictate** and speak. The first time, Android asks for the **microphone
+  permission** (`Record audio`) — tap *Allow*. You'll see live partial results and a waveform
+  while you speak.
+
+Either way, you need the recognition model **once**:
+
+1. Open the **Voice → text** tab.
+2. Tap **Download model**. It is the small Catalan Vosk model, **about 42 MB**, and it is the
+   only time the app uses the internet. The system download manager shows the progress.
+3. When the status says the model is ready, everything works **offline** — you can turn off
+   Wi-Fi and mobile data and dictation keeps working.
+
+The transcription appears in the *Transcribed text* card, where you can **copy** it, **share**
+it, or **read it aloud** with the text-to-speech engine.
+
+> If the download fails, check that you have a working connection and try again — the download
+> is safe to repeat. The model is stored in the app's private storage; uninstalling the app
+> removes it.
+
+## 5. Checking the engine
 
 If the status card is red, no text-to-speech engine is available:
 
@@ -82,7 +117,7 @@ Spanish or English.
 Picking a language in **Reading language** forces that one first. If the engine has no voice for
 it, the app says so and falls back to the next available language.
 
-## 5. Uninstall
+## 6. Uninstall
 
 *Settings → Apps → Share2Speech → Uninstall*, or:
 
@@ -90,9 +125,10 @@ it, the app says so and falls back to the next available language.
 adb uninstall com.share2speech
 ```
 
-Nothing is left behind: the app stores no accounts, no history and no files.
+Nothing is left behind: the app stores no accounts, no history, and the downloaded voice model
+lives in its private storage and is removed with the app.
 
-## 6. Troubleshooting
+## 7. Troubleshooting
 
 | Problem | Fix |
 |---|---|
@@ -104,15 +140,26 @@ Nothing is left behind: the app stores no accounts, no history and no files.
 | I changed *Reading language* and nothing changed | The engine has no voice for that language: the app shows which one it applied instead. Install the voice data in *Text-to-speech output → Install voice data* |
 | The interface is in a language I don't want | The interface follows the phone's language (Catalan, Spanish or English). Change it in *System settings → Languages*; the voice language is a separate setting inside the app |
 | Only part of a very long text is read | Texts are trimmed to 20 000 characters and split into chunks; report it as an [issue](https://github.com/elricdog/Share2Speech/issues) with your device model and TTS engine |
-| It stops when I leave the app | Intentional: audio is stopped when the app goes to the background, so no background service or notification permission is needed |
+| It stops when I leave the app | Intentional: reading is stopped when the app goes to the background. The only exception is the audio export you explicitly started, which stops as soon as the reading ends |
+| Dictation does nothing / the model card is empty | Download the model first: *Voice → text* tab → **Download model** (~42 MB, one time). The microphone permission is asked on your first dictation |
+| The transcription is empty or wrong | The model is tuned for **Catalan**. Speak clearly and close to the microphone; for other languages you would need a model for that language |
+| *Export audio* is not offered | Audio export needs **Android 10 (API 29)** or newer |
 | `adb devices` lists nothing | Use a data cable, select *File transfer* as the USB mode, enable *USB debugging* and accept the "Allow USB debugging?" prompt |
 
-## 7. Privacy
+## 8. Privacy
 
-The app contains no network code and requests no `INTERNET` permission: **the text you share is
-never uploaded, stored or analysed anywhere**. It is passed to the system TTS engine, which may
-use a local or cloud voice depending on *your* engine's settings — see your engine's own privacy
-policy if that matters to you.
+The app has **no network code of its own**. The `INTERNET` permission exists for one single
+purpose: letting the system download manager fetch the Catalan speech-recognition model, once,
+when you ask for it.
+
+- **The text you share is never uploaded, stored or analysed anywhere.** It is passed to the
+  system TTS engine, which may use a local or cloud voice depending on *your* engine's settings —
+  see your engine's own privacy policy if that matters to you.
+- **Audio never leaves the device for transcription.** Dictation and shared audio files are
+  transcribed on the phone by Vosk.
+- **Exported audio leaves the device only if you share it.** The WAV file is written to the
+  app's private storage; the share sheet is opened for you to decide.
+- There is no analytics, no advertising, no account and no crash reporter.
 
 ---
 

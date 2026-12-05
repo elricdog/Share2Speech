@@ -40,4 +40,58 @@
     <!-- Accesibilidad -->
     <string name="cd_status_dot">Indicador cromático del estado del motor</string>
     <string name="cd_language_spinner">Selector del idioma de lectura</string>
+
+    <!-- Pestañas -->
+    <string name="tab_text_to_speech">Texto → voz</string>
+    <string name="tab_speech_to_text">Voz → texto</string>
+
+    <!-- Voces (selector de voz TTS) -->
+    <string name="voice_title">Voz</string>
+    <string name="voice_default">Voz predeterminada del motor</string>
+    <string name="cd_voice_spinner">Selector de voz del motor</string>
+
+    <!-- Exportación de audio -->
+    <string name="action_export_audio">Exportar el audio</string>
+    <string name="capture_channel_name">Captura de audio</string>
+    <string name="capture_channel_description">Servicio que guarda el habla como archivo de audio mientras la exportas.</string>
+    <string name="capture_notification_title">Share2Speech está capturando el audio</string>
+    <string name="capture_notification_text">Vuelve a Share2Speech para terminar la exportación.</string>
+    <string name="msg_export_unsupported">La exportación de audio requiere Android 10 o posterior.</string>
+    <string name="msg_export_started">Capturando… pulsa «Parar» cuando termine de leer.</string>
+    <string name="msg_export_done">Audio guardado. Ahora puedes compartirlo o guardarlo.</string>
+    <string name="msg_export_failed">No se ha podido capturar el audio.</string>
+    <string name="msg_export_share_title">Compartir audio</string>
+    <string name="action_export_save">Guardar en Descargas</string>
+    <string name="action_export_share">Compartir</string>
+    <string name="msg_export_saved">Audio guardado en Descargas.</string>
+    <string name="msg_export_save_failed">No se ha podido guardar el archivo.</string>
+
+    <!-- Modo voz → texto (Vosk) -->
+    <string name="stt_model_description">Modelo de voz en catalán para el reconocimiento local (Vosk, ~42 MB)</string>
+    <string name="stt_status_missing">Hay que descargar el modelo de voz (gratis, ~42 MB, una sola vez).</string>
+    <string name="stt_status_downloading">Descargando el modelo… %1$d%%</string>
+    <string name="stt_status_ready">Modelo de voz listo: todo se transcribe en el dispositivo.</string>
+    <string name="stt_status_loading">Cargando el modelo…</string>
+    <string name="action_stt_download">Descargar el modelo</string>
+    <string name="action_stt_mic_start">Dictar</string>
+    <string name="action_stt_mic_stop">Parar el dictado</string>
+    <string name="action_stt_pick_file">Transcribir un archivo…</string>
+    <string name="stt_transcript_title">Texto transcrito</string>
+    <string name="stt_transcript_empty">Todavía no hay texto transcrito. Dicta con el micrófono o transcribe un archivo de audio.</string>
+    <string name="stt_listening">Escuchando… habla en catalán.</string>
+    <string name="stt_model_hint">Modelo Vosk en catalán (vosk-model-small-ca), Apache 2.0.</string>
+    <string name="action_stt_copy">Copiar</string>
+    <string name="action_stt_share">Compartir el texto</string>
+    <string name="action_stt_read">Leer en voz alta</string>
+    <string name="msg_stt_copied">Texto copiado al portapapeles.</string>
+    <string name="msg_stt_model_missing">El modelo de voz todavía no está descargado.</string>
+    <string name="msg_stt_model_corrupt">El modelo de voz está corrupto: vuélvelo a descargar.</string>
+    <string name="msg_stt_download_failed">La descarga del modelo ha fallado. Comprueba la conexión y vuelve a intentarlo.</string>
+    <string name="msg_stt_download_unavailable">El sistema no puede descargar el modelo ahora mismo.</string>
+    <string name="msg_stt_mic_unavailable">El micrófono no está disponible o el permiso ha sido denegado.</string>
+    <string name="msg_stt_audio_unreadable">No se ha podido leer el archivo de audio.</string>
+    <string name="msg_stt_no_speech">No se ha detectado voz en el archivo.</string>
+    <string name="msg_stt_recognition_failed">El reconocimiento ha fallado. Inténtalo de nuevo.</string>
+    <string name="msg_stt_shared_audio">Audio recibido: transcribiendo…</string>
+    <string name="cd_waveform">Onda de voz</string>
 </resources>

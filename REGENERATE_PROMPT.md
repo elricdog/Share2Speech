@@ -10,16 +10,23 @@ com per actualitzar-lo parcialment.
 
 ```text
 ACTUA COM: desenvolupador Android sènior, expert en Kotlin, Android SDK natiu, Gradle
-(Kotlin DSL), Android Manifest i el motor android.speech.tts.TextToSpeech.
+(Kotlin DSL), Android Manifest, el motor android.speech.tts.TextToSpeech i el reconeixement
+de veu al dispositiu amb Vosk.
 
-OBJECTIU: analitzar, mantenir i (si cal) regenerar el projecte Android "Share2Speech", que
-rep text mitjançant l'opció «Comparteix» (Intent ACTION_SEND, text/plain) i el llegeix en veu
-alta immediatament amb el motor natiu de síntesi de veu.
+OBJECTIU: analitzar, mantenir i (si cal) regenerar el projecte Android "Share2Speech", amb dos
+modes en dues pestanyes: (1) rep text mitjançant l'opció «Comparteix» (Intent ACTION_SEND,
+text/plain) i el llegeix en veu alta immediatament amb el motor natiu de síntesi de veu;
+(2) rep un fitxer d'àudio (ACTION_SEND, audio/*) o graba del micròfon i el transcriu al
+dispositiu amb Vosk. A més, la locució es pot exportar com a WAV (API 29+).
 
 CONTEXT QUE HAS DE PRESUPOSAR:
 - Codi en Kotlin, UI de vistes clàssiques (XML + findViewById), sense Compose.
 - minSdk 24, compileSdk/targetSdk 35, AGP 8.7.3, Gradle 8.9 (wrapper), Kotlin 2.0.21, JDK 17/21.
-- Cap permís declarat, cap connexió de xarxa, cap dependència de tercers de runtime.
+- Versió actual 2.0.0. Pocs permisos, tots justificats a AI_PROJECT_CONTEXT.md §9.1:
+  RECORD_AUDIO, POST_NOTIFICATIONS, FOREGROUND_SERVICE, FOREGROUND_SERVICE_MEDIA_PROJECTION i
+  INTERNET (aquest darrer, ÚNICAMENT per descarregar el model de Vosk amb el DownloadManager).
+- Una dependència de runtime de tercers: com.alphacephei:vosk-android (Apache 2.0), amb el model
+  petit català vosk-model-small-ca-0.4 (~42 MB, descàrrega única).
 - Comentaris i textos per defecte en català; UI trilingüe amb `values/` (català),
   `values-en/` (anglès) i `values-es/` (castellà), triats per l'idioma del sistema.
   Fitxers UTF-8 sense BOM.
@@ -33,8 +40,8 @@ FASE 1 — ANÀLISI OBLIGATÒRIA ABANS DE MODIFICAR RES
    AGENTS.md, AI_PROJECT_CONTEXT.md, README.md, REGENERATE_PROMPT.md,
    settings.gradle.kts, build.gradle.kts, gradle.properties, gradle/libs.versions.toml,
    gradle/wrapper/gradle-wrapper.properties, app/build.gradle.kts,
-   app/src/main/AndroidManifest.xml, tots els .kt de app/src/main i app/src/test,
-   tots els .xml de app/src/main/res i app/proguard-rules.pro.
+   app/src/main/AndroidManifest.xml, tots els .kt de app/src/main (inclosos tts/ i stt/),
+   tots els .kt de app/src/test, tots els .xml de app/src/main/res i app/proguard-rules.pro.
 3. Produceix un inventari: ruta → responsabilitat → dependències directes.
 4. Detecta i informa: fitxers duplicats o orfes, recursos no referenciats, R.id sense ús,
    depends que no s'usen, versions incompatibles, codi mort, caràcters corruptos
@@ -42,9 +49,15 @@ FASE 1 — ANÀLISI OBLIGATÒRIA ABANS DE MODIFICAR RES
 5. NO escriguis encara cap fitxer.
 
 FASE 2 — ENTENDIMENT DE L'ARQUITECTURA
-6. Explica (curt) el flux: Intent ACTION_SEND → intent-filter → MainActivity →
-   SharedTextExtractor → TextToSpeechManager → SpeechTextSplitter (text llarg → fragments) →
-   TextToSpeech → callbacks al fil principal.
+6. Explica (curt) els dos fluxos:
+   a) text → veu: Intent ACTION_SEND (text/plain) → intent-filter → MainActivity →
+      SharedTextExtractor → TextToSpeechManager → SpeechTextSplitter (text llarg → fragments) →
+      TextToSpeech → callbacks al fil principal;
+   b) veu → text: Intent ACTION_SEND (audio/*) o micròfon → stt/AudioFileDecoder (PCM mono
+      16 kHz) o stream del micròfon → stt/OnDeviceTranscriber (Vosk, model descarregat amb
+      stt/VoskModelDownloader + ModelUnzipper) → transcripció a la UI;
+   c) exportació: TextToSpeechManager → AudioCaptureService (foreground mediaProjection) →
+      util/PcmTools + util/WavFile → WAV privat → FileProvider → menú Compartir.
 7. Identifica els INVARIANTS que no es poden trencar:
    a) lectura automàtica en rebre ACTION_SEND sense cap clic de l'usuari;
    b) cua TextToSpeech.QUEUE_FLUSH a la primera locució de cada petició (mai no s'acumulen
@@ -63,12 +76,16 @@ FASE 2 — ENTENDIMENT DE L'ARQUITECTURA
    d3) el text compartit vàlid també s'escriu al camp «Text a llegir» (sense punts de
       suspensió) perquè es pugui tornar a escoltar;
    d4) les tres còpies de strings.xml (values, values-en, values-es) han de tenir exactament
-      les mateixes claus;
+      les mateixes claus (73 cadascuna a la v2.0.0);
    e) <queries> amb android.intent.action.TTS_SERVICE al manifest (Android 11+);
    f) TextToSpeech.shutdown() només a onDestroy(), stop() a onStop(); cap callback després
       de shutdown();
    g) text nul, buit o Uri sense títol → cap lectura, cap crash, avís clar a la UI;
-   h) el text compartit mai no surt del dispositiu (no afegir xarxa, analítica ni tercers);
+   h) el text compartit mai no surt del dispositiu (no afegir analítica ni tercers);
+   h2) el reconeixement de veu és 100% al dispositiu: cap àudio es puja mai a cap servidor;
+   h3) la descàrrega del model Vosk és l'ÚNICA xarxa del projecte: INTERNET només existeix per
+       a ella, i no s'afegeix cap client HTTP propi;
+   h4) l'àudio exportat només surt del dispositiu per una compartició explícita de l'usuari;
    i) cap treball bloquejant al fil principal.
 
 FASE 3 — PLANIFICACIÓ DE CANVIS
@@ -111,14 +128,19 @@ FASE 5 — VERIFICACIÓ (obligatòria després de cada modificació rellevant)
     Kotlin ↔ KGP, compileSdk ↔ llibreries AndroidX, Java/Kotlin jvmTarget,
     minSdk ↔ APIs usades (p. ex. getLocales(), getAvailableLanguages(), speak amb Bundle).
 21. Verifica en dispositiu/emulator si tens ADB disponible, seguint el pla de proves de
-    README.ca.md (secció 9, 12 casos), com a mínim: obertura directa, compartició amb text
+    README.ca.md (secció 9, 18 casos), com a mínim: obertura directa, compartició amb text
     vàlid, compartició buida, text llarg, aturada, absència de duplicats, selector d'idioma
-    (i que la tria sobrevisqui a un tancament forçat) i idioma de la interfície.
+    (i que la tria sobrevisqui a un tancament forçat), idioma de la interfície, descàrrega del
+    model de Vosk, dictat amb el micròfon, transcripció d'un fitxer d'àudio compartit, selector
+    de veu i exportació d'àudio (API 29+).
     Ordres útils:
       adb devices
       adb install -r -t app/build/outputs/apk/debug/app-debug.apk
       adb shell am start -a android.intent.action.SEND -t text/plain \
         --es android.intent.extra.TEXT "Prova" -n com.share2speech.debug/com.share2speech.MainActivity
+      adb shell am start -a android.intent.action.SEND -t audio/m4a \
+        --eu android.intent.extra.STREAM file:///sdcard/notes.m4a \
+        -n com.share2speech.debug/com.share2speech.MainActivity
       adb logcat -s MainActivity:V TtsManager:V
       adb shell cmd locale set-app-locales com.share2speech.debug --locales ca-ES
         (força l'idioma de la UI d'aquesta app, Android 13+; equivalent a l'ajust del sistema)
@@ -161,7 +183,7 @@ RESTRICCIONS
    ```text
    PETICIÓ CONCRETA: afegeix un botó que llegeixi el text del porta-retalls quan l'app s'obre
    sense intenció de compartició, sense demanar permisos nous i sense trencar la lectura
-   automàtica ni la deduplicació.
+   automàtica, la deduplicació ni la transcripció al dispositiu.
    ```
 
 3. Deixa que l'assistent completi les fases 1 i 2 abans d'acceptar cap canvi de codi.
@@ -171,17 +193,21 @@ RESTRICCIONS
 ## Variant curta (per a models amb poc context)
 
 ```text
-Analitza Share2Speech (Kotlin, AGP 8.7.3, Gradle 8.9, Kotlin 2.0.21, compileSdk 35, minSdk 24).
-Llegeix primer AGENTS.md i AI_PROJECT_CONTEXT.md; després app/build.gradle.kts,
-AndroidManifest.xml, MainActivity.kt, tts/TextToSpeechManager.kt, util/SharedTextExtractor.kt,
-util/SpeechTextSplitter.kt, util/SpeechLanguage.kt i els tres res/values*/strings.xml.
+Analitza Share2Speech (Kotlin, AGP 8.7.3, Gradle 8.9, Kotlin 2.0.21, compileSdk 35, minSdk 24,
+versió 2.0.0). Llegeix primer AGENTS.md i AI_PROJECT_CONTEXT.md; després app/build.gradle.kts,
+AndroidManifest.xml, MainActivity.kt, tts/TextToSpeechManager.kt, tts/AudioCaptureService.kt,
+stt/ (VoskModelDownloader, ModelUnzipper, AudioFileDecoder, OnDeviceTranscriber),
+util/SharedTextExtractor.kt, util/SpeechTextSplitter.kt, util/SpeechLanguage.kt,
+util/PcmTools.kt, util/WavFile.kt i els tres res/values*/strings.xml.
 Preserva aquests invariants: lectura automàtica amb ACTION_SEND (encara que arribi abans que
 el motor estigui llest), QUEUE_FLUSH a la primera locució i QUEUE_ADD per als fragments d'un
 text llarg, cap lectura duplicada (singleTask + configChanges + deduplicació), idioma de
 lectura triat per l'usuari (SharedPreferences) i si és «automàtic» ca-ES→es-ES→en-US→
 dispositiu, UI trilingüe (values=ca per defecte, values-en, values-es) amb les mateixes claus,
 Toolbar dins del layout amb tema NoActionBar + fitsSystemWindows, <queries> TTS_SERVICE,
-shutdown() a onDestroy(). Sense permisos ni xarxa nous.
+shutdown() a onDestroy(). El reconeixement de veu és 100% al dispositiu i la descàrrega del
+model Vosk és l'única xarxa del projecte; l'àudio exportat només surt per una compartició
+explícita. Cap permís ni cap ús de xarxa nous.
 Després de cada canvi: .\gradlew.bat :app:assembleDebug :app:testDebugUnitTest :app:lintDebug
 Actualitza README.md i AI_PROJECT_CONTEXT.md. Informa fitxers modificats i errors pendents.
 Petició: <ESCRIU-HI EL CANVI>

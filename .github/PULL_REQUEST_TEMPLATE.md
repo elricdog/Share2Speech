@@ -25,10 +25,14 @@ did not break any:
 - [ ] No duplicate readings (`singleTask` + `configChanges` + 3 s dedupe window intact)
 - [ ] Language order intact: `ca-ES` → `es-ES` → `en-US` → device locale → `en`
 - [ ] No new permission, no network code, no analytics, no new dependency (or a written
-      justification in `AI_PROJECT_CONTEXT.md`)
+      justification in `AI_PROJECT_CONTEXT.md` §9.1)
 - [ ] `<queries>` with `android.intent.action.TTS_SERVICE` still in the manifest
 - [ ] `shutdown()` only in `onDestroy()`, `stop()` only in `onStop()`
 - [ ] No blocking work on the main thread
+- [ ] Speech-to-text still runs entirely on-device (no audio uploaded), and the one-time Vosk
+      model download remains the only network use
+- [ ] Exported audio still leaves the device only through an explicit user share
+- [ ] `values/`, `values-en/` and `values-es/` `strings.xml` still hold the same keys
 
 ## Validation
 
@@ -36,7 +40,7 @@ Paste the output (or just say "all green"):
 
 ```
 ./gradlew :app:assembleDebug      # expected: BUILD SUCCESSFUL
-./gradlew :app:testDebugUnitTest  # expected: 24 tests, 0 failures
+./gradlew :app:testDebugUnitTest  # expected: 33 tests, 0 failures
 ./gradlew :app:lintDebug          # expected: 0 errors
 ./gradlew :app:assembleRelease    # expected: BUILD SUCCESSFUL
 ```

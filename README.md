@@ -16,7 +16,7 @@
   <a href="https://github.com/elricdog/Share2Speech/actions/workflows/android.yml"><img src="https://img.shields.io/github/actions/workflow/status/elricdog/Share2Speech/android.yml?label=build" alt="Build status"></a>
   <img src="https://img.shields.io/badge/Android-7.0%2B%20(API%2024)-8BC34A?logo=android&logoColor=white" alt="Android 7.0+">
   <img src="https://img.shields.io/badge/Kotlin-2.0.21-7F52FF?logo=kotlin&logoColor=white" alt="Kotlin">
-  <img src="https://img.shields.io/badge/permissions-0-red" alt="Zero permissions">
+  <img src="https://img.shields.io/badge/on-device-TTS%20%C2%B7%20STT-00695C" alt="On-device TTS and STT">
 </p>
 
 Share2Speech is a small **native Android app in Kotlin** that shows up in the system
@@ -24,14 +24,27 @@ Share2Speech is a small **native Android app in Kotlin** that shows up in the sy
 and it reads the text **out loud immediately**, with the phone's own
 `android.speech.tts.TextToSpeech` engine. No tap, no account, no cloud.
 
+It works in **two directions**, both on-device: *Text → voice* (share text, listen) and
+*Voice → text* (share an audio file or dictate, get the transcription). You can also export
+what the engine spoke as a WAV file and pick the exact engine voice you want.
+
 It is built around one idea: *long-press → Share → listen*. Useful for a paragraph you don't
 want to read on a small screen, a note you want read while cooking, or a message you'd rather
 hear than look at.
 
-* **Zero permissions.** `TextToSpeech` needs none, so the app asks for none.
-* **Zero network code.** No HTTP client, no analytics, no Firebase, no ads, no tracking.
-  The shared text never leaves the device.
-* **Zero extra dependencies** beyond `androidx.core`, `appcompat` and `material`. No Compose,
+* **Zero tracking.** No HTTP client of our own, no analytics, no Firebase, no ads. The shared
+  text and the audio never leave the device — the only network call is the one-time download of
+  the speech-recognition model, made by the system `DownloadManager`.
+* **Voice → text, 100% on-device.** A second tab transcribes Catalan audio with
+  [Vosk](https://alphacephei.com/vosk/) and its small Catalan model (~42 MB, downloaded once,
+  Apache 2.0). Audio is never uploaded: transcription runs on the phone.
+* **Audio export.** On Android 10+ (API 29) the *Export audio* button records what the engine
+  spoke and offers the WAV through the system share sheet — it leaves the device only if you
+  share it.
+* **Few, justified permissions.** Text-to-speech itself needs none; the microphone, notification
+  and audio-capture permissions exist only for dictation and export, and `INTERNET` exists only
+  to download the Vosk model. Each one has a written justification in the manifest.
+* **One extra dependency**: `com.alphacephei:vosk-android` for on-device recognition. No Compose,
   no Hilt, no Room, no coroutines — classic views and a plain lifecycle, on purpose.
 * **Catalan-first voice order**: `ca-ES` → `es-ES` → `en-US` → device locale → generic English,
   with a base-language fallback when the engine doesn't accept the exact region.
@@ -46,6 +59,8 @@ hear than look at.
 * **Robust by design**: engine still initialising? the text waits and is read as soon as it is
   ready. Engine missing or disabled? a clear error state, never a crash. Same text twice in
   three seconds? read once.
+* **A waveform that moves**: the custom `WaveformView` animates while the engine speaks and shows
+  the real RMS level of the microphone while you dictate.
 
 ## Install
 
@@ -58,10 +73,14 @@ Want to try it? The app is distributed from this repository: download the APK fr
 > The app only speaks if a **TTS engine** is installed on the device (almost all phones have
 > Google Text-to-Speech). For Catalan voice, install the `ca-ES` voice data in
 > *System settings → Languages → Text-to-speech output*.
+>
+> Text → voice needs no internet at all. The *Voice → text* tab asks for a **one-time download
+> of the Catalan recognition model** (~42 MB) the first time you press **Download model**; after
+> that, transcription is fully offline too.
 
 ## Support the project
 
-Share2Speech is free, open source, ad-free and forever permission-free. If it is useful to you
+Share2Speech is free, open source, ad-free and free of tracking. If it is useful to you
 and you want to support its development, you can buy the author a coffee:
 
 <p align="center">
@@ -100,43 +119,60 @@ The [Catalan README](README.ca.md) shows the very same screens in Catalan.)*
 | Voice order | `ca-ES` → `es-ES` → `en-US` → device locale → generic `en`, with a base-language fallback when the exact region is refused, using `getAvailableLanguages()` |
 | Language choice | A spinner offers *Automatic* (the order above), Catalan, Spanish or English. The choice is persisted in `SharedPreferences`, applied to the running engine immediately and restored on the next start; if the engine has no voice for it, the next candidate is used and a toast says so |
 | Interface language | Catalan (default), Spanish and English resource sets — Android picks one from the system locale, no in-app switch |
+| Voice choice | A second spinner lists the engine's voices (non-network voices first, plus an *Engine default voice* entry). The choice is persisted in `SharedPreferences` and re-applied on start |
+| Speech-to-text (on-device) | A second tab transcribes **Catalan** audio with Vosk. Two inputs: share an `audio/*` file from any app, or press **Dictate** and speak into the microphone (`RECORD_AUDIO`, asked on first use). Partial results and a live waveform while listening |
+| Transcription output | The transcript appears in its own card with **Copy**, **Share the text** and **Read aloud** buttons — the last one feeds the text back to the TTS engine |
+| Audio export | *Export audio* (API 29+) captures the engine's output with `MediaProjection` + `AudioPlaybackCaptureConfiguration` in a foreground service (`AudioCaptureService`, type `mediaProjection`, visible notification), saves a WAV to private storage and offers it through the system share sheet |
 | Long text | Text is trimmed to 20 000 characters and split into ≤1000-character fragments (cut at sentence, then word boundaries); the first fragment uses `QUEUE_FLUSH`, the rest `QUEUE_ADD`, all sharing one `utteranceId` |
 | Stop and cleanup | `stop()` in `onStop()` (never audio in the background), `shutdown()` in `onDestroy()`; the `HOME` button stops playback immediately |
 | No duplicates | `launchMode="singleTask"` + `android:configChanges` + a 3-second dedupe window: the same intent is never read twice, even across rotation or activity recreation |
 | Manual testing | The *Text to read* field (pre-filled with the last shared text), *Read* and *Stop* buttons, speed and pitch sliders |
 | Engine status | Live status dot + label: initialising / ready (with locale) / missing voice data / not installed / init error code |
 | Error handling | Null, empty, whitespace-only or bare `content://` extras → no reading, no crash, clear message. Every framework callback is wrapped in `try/catch` and guarded by an `alive` flag |
-| Privacy | Nothing is stored, nothing is uploaded. No `INTERNET` permission to begin with |
+| Privacy | Nothing is stored, nothing is uploaded. `INTERNET` exists only so the system `DownloadManager` can fetch the Vosk model; audio and text leave the device only through an explicit share |
 
 ## 2. Architecture in 60 seconds
 
+The UI has two tabs, and each one owns a pipeline:
+
 ```
-Intent ACTION_SEND (text/plain)
-        │
-        ▼
-MainActivity ──► SharedTextExtractor (pure core, testable)
-        │                     │
-        │  clean text or null │ dedupe (text + 3 s window)
-        ▼                     ▼
-   show in UI ──────► TextToSpeechManager ──► TextToSpeech (system engine)
-   (status card,          │
-    language spinner,     ├─ OnInitListener (async)
-    text box)             ├─ SpeechLanguage: chosen locale first, then ca → es → en → device
-                          ├─ SpeechTextSplitter (long text → fragments)
-                          ├─ QUEUE_FLUSH then QUEUE_ADD + setSpeechRate/setPitch
-                          ├─ applyPreferredLanguage() on every spinner change
-                          └─ shutdown() in onDestroy()
-                                  ▲
-              SharedPreferences ──┘  (language tag, restored at onCreate)
+Tab «Text → voice»                                     Tab «Voice → text»
+─────────────────                                     ────────────────────
+Intent ACTION_SEND (text/plain)                       Intent ACTION_SEND (audio/*)
+        │                                             or «Dictate» button (mic)
+        ▼                                             │
+MainActivity ──► SharedTextExtractor                   ▼
+        │                                    stt/AudioFileDecoder
+        ▼                                    (MediaExtractor/Codec → mono 16 kHz)
+TextToSpeechManager ──► TextToSpeech                        │
+        ├─ OnInitListener (async)                           ▼
+        ├─ SpeechLanguage (ca → es → en → device)   stt/OnDeviceTranscriber
+        ├─ SpeechTextSplitter (long text)                  │  Vosk, offline
+        ├─ QUEUE_FLUSH then QUEUE_ADD                      │  partial results + RMS
+        ├─ AudioCaptureService (MediaProjection,           ▼
+        │    export WAV, API 29+)                transcript card: copy · share · read aloud
+        └─ shutdown() in onDestroy()                        │
+                │                                    util/PcmTools · util/WavFile (pure)
+                └─► PcmTools + WavFile ──► WAV ──► FileProvider ──► share sheet
+                        ▲
+        SharedPreferences ┘  (language tag, voice name, restored at onCreate)
+        stt/VoskModelDownloader + ModelUnzipper: one-time ~42 MB via DownloadManager
 ```
 
 | File | Responsibility |
 |---|---|
-| [`MainActivity.kt`](app/src/main/java/com/share2speech/MainActivity.kt) | View ↔ manager glue, intent handling, dedupe, status rendering, lifecycle |
-| [`tts/TextToSpeechManager.kt`](app/src/main/java/com/share2speech/tts/TextToSpeechManager.kt) | The **only** place that touches `android.speech.tts.*`: init, locale, parameters, queue, release |
+| [`MainActivity.kt`](app/src/main/java/com/share2speech/MainActivity.kt) | View ↔ manager glue, tabs, intent handling (text and audio), dedupe, status rendering, lifecycle |
+| [`tts/TextToSpeechManager.kt`](app/src/main/java/com/share2speech/tts/TextToSpeechManager.kt) | The **only** place that touches `android.speech.tts.*`: init, locale, parameters, voice, queue, release |
+| [`tts/AudioCaptureService.kt`](app/src/main/java/com/share2speech/tts/AudioCaptureService.kt) | Foreground service (`mediaProjection`) that captures the engine's output and writes a WAV (API 29+) |
+| [`stt/OnDeviceTranscriber.kt`](app/src/main/java/com/share2speech/stt/OnDeviceTranscriber.kt) | Vosk model/recognizer lifecycle; microphone streaming with partial results |
+| [`stt/VoskModelDownloader.kt`](app/src/main/java/com/share2speech/stt/VoskModelDownloader.kt) | One-time download of the Catalan model through the system `DownloadManager`, with progress |
+| [`stt/ModelUnzipper.kt`](app/src/main/java/com/share2speech/stt/ModelUnzipper.kt) | Unpacks the model into private storage, refusing entries that escape the target directory |
+| [`stt/AudioFileDecoder.kt`](app/src/main/java/com/share2speech/stt/AudioFileDecoder.kt) | `MediaExtractor` + `MediaCodec` → mono 16 kHz PCM, the rate Vosk expects |
+| [`util/PcmTools.kt`](app/src/main/java/com/share2speech/util/PcmTools.kt) · [`util/WavFile.kt`](app/src/main/java/com/share2speech/util/WavFile.kt) | Pure PCM and WAV helpers (little-endian 16-bit) used by the capture, decode and export paths |
 | [`util/SharedTextExtractor.kt`](app/src/main/java/com/share2speech/util/SharedTextExtractor.kt) | Safe, pure parsing of `EXTRA_TEXT` / `EXTRA_TITLE` |
 | [`util/SpeechTextSplitter.kt`](app/src/main/java/com/share2speech/util/SpeechTextSplitter.kt) | Pure chunker that keeps long texts readable (engines reject oversized input) |
 | [`util/SpeechLanguage.kt`](app/src/main/java/com/share2speech/util/SpeechLanguage.kt) | Pure mapping between the language tag stored in preferences and the `Locale` candidates handed to the engine |
+| [`ui/WaveformView.kt`](app/src/main/java/com/share2speech/ui/WaveformView.kt) | Custom view: animated bars while reading, real RMS levels while dictating |
 
 `TextToSpeechManager → MainActivity` (`onStateChange`) is the only way the engine state
 reaches the UI; the UI never queries `TextToSpeech` directly.
@@ -158,11 +194,16 @@ Share2Speech/
 │       ├── main/java/com/share2speech/
 │       │   ├── MainActivity.kt
 │       │   ├── tts/TextToSpeechManager.kt
+│       │   ├── tts/AudioCaptureService.kt  # WAV export (API 29+, foreground service)
+│       │   ├── stt/                        # on-device speech-to-text (Vosk)
+│       │   ├── ui/WaveformView.kt          # animated waveform
 │       │   ├── util/SharedTextExtractor.kt
-│       │   ├── util/SpeechLanguage.kt       # language tag ↔ Locale (pure)
-│       │   └── util/SpeechTextSplitter.kt
+│       │   ├── util/SpeechLanguage.kt      # language tag ↔ Locale (pure)
+│       │   ├── util/SpeechTextSplitter.kt
+│       │   ├── util/PcmTools.kt            # PCM helpers (pure)
+│       │   └── util/WavFile.kt             # WAV writer (pure)
 │       ├── main/res/…                   # layout, strings (ca default, en, es), colors, icons
-│       └── test/java/com/share2speech/util/…   # 24 JVM unit tests
+│       └── test/java/com/share2speech/util/…   # 33 JVM unit tests
 ├── docs/                                # banner, screenshots, install guides
 ├── README.md · README.ca.md             # this file, and the Catalan one
 ├── install.md · install.ca.md           # end-user install guide
@@ -189,6 +230,7 @@ architecture and the reasoning behind it.
 | androidx.core:core-ktx | 1.15.0 |
 | androidx.appcompat:appcompat | 1.7.0 |
 | com.google.android.material:material | 1.12.0 |
+| com.alphacephei:vosk-android | 0.3.47 (Apache 2.0, on-device STT) |
 | junit:junit | 4.13.2 (tests only) |
 
 All versions live in [`gradle/libs.versions.toml`](gradle/libs.versions.toml).
@@ -229,7 +271,7 @@ All versions live in [`gradle/libs.versions.toml`](gradle/libs.versions.toml).
 ```powershell
 # Windows (PowerShell)
 .\gradlew.bat :app:assembleDebug            # -> app\build\outputs\apk\debug\app-debug.apk
-.\gradlew.bat :app:testDebugUnitTest        # 24 unit tests (pure JVM, no emulator)
+.\gradlew.bat :app:testDebugUnitTest        # 33 unit tests (pure JVM, no emulator)
 .\gradlew.bat :app:lintDebug                # 0 errors expected
 ```
 
@@ -328,12 +370,15 @@ builds can be installed side by side.
 | Decision | Why |
 |---|---|
 | `<queries>` with `android.intent.action.TTS_SERVICE` | From Android 11, without it the system hides TTS engines and initialisation fails with `ERROR_SERVICE`. `QUERY_ALL_PACKAGES` is a sensitive permission and is not used |
-| No `<uses-permission>` at all | `TextToSpeech` requires none; less audit surface, no dialogs |
+| Five permissions, each used once | `RECORD_AUDIO` only for dictation, `POST_NOTIFICATIONS` only for the capture notification, `FOREGROUND_SERVICE` + `FOREGROUND_SERVICE_MEDIA_PROJECTION` only for the WAV export, and `INTERNET` only so the system `DownloadManager` can fetch the Vosk model. Text-to-speech itself still requires none |
+| Vosk for speech-to-text | Apache 2.0, runs entirely on the phone and ships the best free **Catalan** small model (~42 MB). No cloud STT, no account, no per-minute billing — and no audio ever leaves the device |
+| The model is downloaded once, by the system | `DownloadManager` shows its own progress and notification and survives the app going to the background; `ModelUnzipper` refuses entries that would escape private storage. After that the app is fully offline |
+| Audio export is a foreground service of type `mediaProjection` | Required from Android 14 on. It is user-initiated, shows a visible notification and stops as soon as the speech ends — it is not a background recorder |
 | `launchMode="singleTask"` + `configChanges` | A new share arrives through `onNewIntent()` instead of stacking copies, and rotation does not recreate the activity — the classic cause of duplicate readings |
 | Text queued while the engine has not answered | Guarantees automatic reading even when the share arrives during initialisation |
 | Long text split into fragments | Engines (Google's included) reject oversized input with `ERROR_INVALID_REQUEST (-8)`; the real limit is implementation-specific and not queryable from the public SDK, so a conservative 1000-character threshold is used and text is cut at sentence boundaries |
-| `stop()` in `onStop()`, `shutdown()` in `onDestroy()` | No background audio, therefore no foreground service, notification or extra permission |
-| Pure `SharedTextExtractor` / `SpeechTextSplitter` / `SpeechLanguage` | Testable on the JVM without Robolectric or an emulator: 24 unit tests |
+| `stop()` in `onStop()`, `shutdown()` in `onDestroy()` | No audio in the background outside the explicit export capture; the capture service stops when the speech ends |
+| Pure `SharedTextExtractor` / `SpeechTextSplitter` / `SpeechLanguage` / `PcmTools` / `WavFile` | Testable on the JVM without Robolectric or an emulator: 33 unit tests |
 | Classic views + `findViewById` | No Compose/ViewBinding: minimal stack, fast builds, comfortable editing from VS Code |
 | App bar is a `Toolbar` inside the layout, theme is `NoActionBar` | Android 15 (API 35) forces edge-to-edge windows for apps targeting SDK 35, and AppCompat's `ActionBar` then floats over the content — it covered the engine status card. The toolbar is a normal view and the root pays the window inset with `fitsSystemWindows` |
 | Language choice stored in `SharedPreferences`, applied through `applyPreferredLanguage()` | The engine object is expensive to recreate and the invariant "read as soon as it is ready" must survive a language change; only the locale is re-resolved, and a share that arrives mid-change stays queued |
@@ -343,8 +388,10 @@ The full list, with the reasoning, is in [`AI_PROJECT_CONTEXT.md`](AI_PROJECT_CO
 
 ## 9. Test plan
 
-Manual regression plan (12 cases, in Catalan, with the exact `adb` commands):
-**[README.ca.md §9](README.ca.md#9-pla-de-proves-i-verificació)**.
+Manual regression plan (18 cases, in Catalan, with the exact `adb` commands):
+**[README.ca.md §9](README.ca.md#9-pla-de-proves-i-verificació)**. Cases 1–12 cover text →
+voice; 13–15 cover voice → text (model download, dictation, shared audio file); 16 the voice
+selector; 17–18 the WAV export and reading the transcript back aloud.
 
 Automated:
 
@@ -356,13 +403,16 @@ Verified on a Pixel 7a emulator (Android 15): engine init with `ca-ES`, automati
 shared text, 5000-character text read in 6 chained utterances, `ATURA` and `HOME` stopping
 playback, empty/`Uri` shares rejected without crashing, duplicate share suppressed, rotation
 without activity recreation, engine disabled → error state without crash and recovery after
-re-enabling it.
+re-enabling it. On v2.0.0 the same emulator run also covered the Vosk model download, live
+dictation with partial results, transcription of a shared audio file and the WAV export.
 
 ## 10. Troubleshooting
 
 | Symptom | Cause and fix |
 |---|---|
-| The app never appears in the share sheet | The share is not `text/plain` (e.g. a link shared as a card). Try *Share → Share as text* |
+| The app never appears in the share sheet | The share is not `text/plain` or an `audio/*` file (e.g. a link shared as a card). Try *Share → Share as text* |
+| Dictation does nothing, or the model card stays empty | The Vosk model has not been downloaded yet: open the *Voice → text* tab and press **Download model** (~42 MB, needs internet once). The microphone permission is asked on the first dictation |
+| *Export audio* does nothing | Audio export needs **Android 10 (API 29)** or newer; on older versions the button is not offered |
 | Status stays red "no engine installed" | No TTS engine, or package visibility blocked. Install/enable Google Text-to-Speech; the `<queries>` block must stay in the manifest |
 | It reads in Spanish instead of Catalan | No `ca-ES` voice data: *System settings → Languages → Text-to-speech output → Install voice data* |
 | Nothing is read but the status is green | Volume/media stream muted, or the engine is still initialising — the text is queued and read when ready; check `adb logcat -s TtsManager:V` |
@@ -374,7 +424,8 @@ re-enabling it.
 Contributions are welcome: open an [issue](https://github.com/elricdog/Share2Speech/issues) for
 bugs and voice/engine quirks (device model, Android version, TTS engine and voice help a lot),
 or a pull request. Please keep the invariants of [`AGENTS.md`](AGENTS.md) intact — especially
-automatic reading, no duplicates, no new permissions and no network — and run
+automatic reading, no duplicates, transcription staying on-device and no new permission or
+network call without a written justification — and run
 `:app:testDebugUnitTest` and `:app:lintDebug` before opening a PR.
 
 See [`CONTRIBUTING.md`](CONTRIBUTING.md), [`SECURITY.md`](SECURITY.md) and

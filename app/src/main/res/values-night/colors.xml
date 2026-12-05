@@ -5,4 +5,5 @@
     <color name="status_ok">#FF66BB6A</color>
     <color name="status_pending">#FFFFD54F</color>
     <color name="status_error">#FFEF5350</color>
+    <color name="wave_idle">#664DB6AC</color>
 </resources>

@@ -6,12 +6,16 @@ kotlin = "2.0.21"
 coreKtx = "1.15.0"
 appcompat = "1.7.0"
 material = "1.12.0"
+# Vosk: reconeixement de veu 100% al dispositiu (Apache 2.0). Única dependència de runtime
+# afegida, justificada a AI_PROJECT_CONTEXT.md §5 (mode veu→text).
+vosk = "0.3.47"
 junit = "4.13.2"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
 androidx-appcompat = { group = "androidx.appcompat", name = "appcompat", version.ref = "appcompat" }
 material = { group = "com.google.android.material", name = "material", version.ref = "material" }
+vosk-android = { group = "com.alphacephei", name = "vosk-android", version.ref = "vosk" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 
 [plugins]
